@@ -38,6 +38,13 @@ function of position is built in the discrete-variable representation of R̂.
 `examples/lossless_pieces.jl` runs all three through classical and quantum layers and
 writes every plot.
 
+## Tutorial
+
+[`docs/extending/extending_srtools.md`](docs/extending/extending_srtools.md) walks through
+writing your own trap, laser and interaction types and running them in classical and
+quantum layers, with plots and fidelities. The same material is a Pluto notebook,
+[`docs/extending/extending_srtools_pluto.jl`](docs/extending/extending_srtools_pluto.jl).
+
 ## What to implement for a new piece
 
 | abstract type | required | optional |

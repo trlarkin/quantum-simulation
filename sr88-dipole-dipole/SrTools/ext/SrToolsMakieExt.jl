@@ -30,15 +30,20 @@ SrTools.draw!(ax, ::KineticEnergy, ctx::SceneContext) = nothing
 "Trap: potential V_m(x, t) for each level as a curve (sinusoidal for lin-θ-lin), minima marked."
 function SrTools.draw!(ax, trap::AbstractTrap, ctx::SceneContext)
     xs = ctx.xs
-    curves = [[real(potential(trap, m, x, ctx.t)) for x in xs] for m in trap_levels(trap)]
+    # only the levels this layer keeps, in the same order (and colours) as the atoms
+    shown = Set(last.(collect(keys(ctx.positions))))
+    lv = [m for m in trap_levels(trap) if m in shown]
+    isempty(lv) && return nothing
+    curves = [[real(potential(trap, m, x, ctx.t)) for x in xs] for m in lv]
     lo = minimum(minimum.(curves)); hi = maximum(maximum.(curves))
     scale = hi > lo ? hi - lo : 1.0
-    for (i, (m, V)) in enumerate(zip(trap_levels(trap), curves))
-        lines!(ax, xs, (V .- lo) ./ scale; color = _color(i), linewidth = 2,
-               label = "V_$(m)")
+    for (i, (m, V)) in enumerate(zip(lv, curves))
+        # qubit levels solid; extra levels dashed so a level sharing a lattice stays visible
+        lines!(ax, xs, (V .- lo) ./ scale; color = _color(i), linewidth = i <= 2 ? 2.5 : 1.5,
+               linestyle = i <= 2 ? :solid : :dash, label = "V_$(m)")
         for s in 1:ctx.protocol.nsites
             x0 = minima(trap, m, s, ctx.t)
-            vlines!(ax, [x0]; color = (_color(i), 0.25), linestyle = :dash)
+            vlines!(ax, [x0]; color = (_color(i), 0.25), linestyle = :dot)
         end
     end
 end
@@ -74,6 +79,7 @@ function SrTools.draw!(ax, int::AbstractInteraction, ctx::SceneContext)
     for (a, b) in interacting_levels(int)
         p = get(ctx.populations, string(a, b), 0.0)
         p > 1e-3 || continue
+        haskey(ctx.positions, (1, a)) && haskey(ctx.positions, (2, b)) || continue
         R1 = ctx.positions[(1, a)]; R2 = ctx.positions[(2, b)]
         V = real(interaction_energy(int, (a, b), R1, R2))
         d = sign(R2 - R1) * 0.15 * abs(R2 - R1 + eps())
@@ -124,6 +130,12 @@ function SrTools.draw_scene(traj::Trajectory, t::Real; input = :all)
         ax = Axis(fig[fldmod1(j, 2)...]; xlabel = "x", yticksvisible = false,
                   yticklabelsvisible = false)
         _draw_scene!(ax, traj, t, k)
+        if j == 1   # legend for the level colours (trap curves carry the labels)
+            try
+                axislegend(ax; position = :rt, labelsize = 9, framevisible = false)
+            catch
+            end
+        end
     end
     return fig
 end

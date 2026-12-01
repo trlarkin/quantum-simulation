@@ -153,3 +153,14 @@ end
         @test leakage(rq) < 1e-3
     end
 end
+
+@testset "fixed-step propagator (method = :expm) agrees with the ODE solver" begin
+    p = toy_protocol()
+    layer = Layer(QubitOnly(), ClassicalBO())
+    r_ode, _ = simulate(layer, p; reltol = 1e-10, abstol = 1e-12)
+    r_exp, tr = simulate(layer, p; method = :expm, dt = 0.01)   # midpoint rule: error O(dt²)
+    @test conditional_phase(r_exp) ≈ conditional_phase(r_ode) atol = 1e-6
+    @test leakage(r_exp) ≈ 0 atol = 1e-12
+    @test length(tr.states[1]) == length(p.tsave)
+    @test_throws ArgumentError simulate(layer, p; method = :expm)
+end

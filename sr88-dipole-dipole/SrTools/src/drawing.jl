@@ -22,9 +22,11 @@ struct SceneContext
     protocol::GateProtocol
 end
 
+# levels to show: those the layer keeps (and, if there is a trap, that it distinguishes)
 _scene_levels(p::GateProtocol, layer::Layer) = begin
     traps = [x for x in pieces(p) if x isa AbstractTrap]
-    isempty(traps) ? levels(layer.internal) : unique(vcat(trap_levels.(traps)...))
+    lv = levels(layer.internal)
+    isempty(traps) ? lv : [m for m in unique(vcat(trap_levels.(traps)...)) if m in lv]
 end
 
 """

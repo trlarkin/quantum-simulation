@@ -77,10 +77,18 @@ Evolve all four computational inputs through the gate and store them at
 it only needs `computational_embedding` and `hamiltonian`. `kwargs` (e.g. `reltol`,
 `abstol`) go to the solver. A rep may override it (e.g. split-operator on a grid).
 
-- `Closed`: `timeevolution.schroedinger_dynamic`, states are `Ket`s.
+- `Closed`: `timeevolution.schroedinger_dynamic` (`method = :ode`, default; `kwargs` such
+  as `reltol`, `abstol` go to the solver), or `method = :expm, dt = …`: piecewise-constant
+  steps Û ≈ ∏ exp(−iĤ(t_mid)δt) with δt ≤ `dt`, all four inputs evolved together.
+  `:expm` builds Ĥ once per step instead of once per solver stage, which is much faster
+  when building Ĥ is expensive (quantum motion) or when Ĥ has large constant energies;
+  its error is O(δt²‖dĤ/dt‖). States are `Ket`s.
 - `Lindblad`: `timeevolution.master_dynamic` with `jump_operators`, states are density operators.
 """
-function propagate(layer::Layer{<:InternalModel, <:MotionalRep, Closed}, protocol::GateProtocol; kwargs...)
+function propagate(layer::Layer{<:InternalModel, <:MotionalRep, Closed}, protocol::GateProtocol;
+                   method::Symbol = :ode, dt = nothing, kwargs...)
+    method == :expm && return _propagate_expm(layer, protocol, dt)
+    method == :ode || throw(ArgumentError("method must be :ode or :expm"))
     H(t, ψ) = hamiltonian(layer, protocol, t)
     states = ntuple(4) do k
         _, ψt = timeevolution.schroedinger_dynamic(protocol.tsave,
@@ -100,6 +108,27 @@ function propagate(layer::Layer{<:InternalModel, <:MotionalRep, Lindblad}, proto
         ρt
     end
     return Trajectory(layer, protocol, copy(protocol.tsave), states)
+end
+
+function _propagate_expm(layer::Layer, protocol::GateProtocol, dt)
+    dt === nothing && throw(ArgumentError("method = :expm needs a time step, e.g. dt = 0.01"))
+    ts = protocol.tsave
+    ψ0 = [computational_embedding(layer, protocol, k) for k in 1:4]
+    b = ψ0[1].basis
+    Ψ = reduce(hcat, [ψ.data for ψ in ψ0])               # columns = the four inputs
+    states = ntuple(k -> [ψ0[k]], 4)
+    for i in 2:length(ts)
+        n = max(1, ceil(Int, (ts[i] - ts[i-1]) / dt - 1e-9))
+        δ = (ts[i] - ts[i-1]) / n
+        for j in 1:n
+            Hm = Matrix(dense(hamiltonian(layer, protocol, ts[i-1] + (j - 0.5) * δ)).data)
+            Ψ = exp(-im * δ * Hermitian(Hm)) * Ψ
+        end
+        for k in 1:4
+            push!(states[k], Ket(b, Ψ[:, k]))
+        end
+    end
+    return Trajectory(layer, protocol, copy(ts), states)
 end
 
 propagate(layer::Layer, protocol::GateProtocol; kwargs...) =
