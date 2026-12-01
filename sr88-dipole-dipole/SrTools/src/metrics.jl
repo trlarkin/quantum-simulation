@@ -65,7 +65,7 @@ Average gate fidelity to CZ (Pedersen, Møller, Mølmer 2007), d = 4:
 F = [Tr(M̂M̂†) + |Tr(ĈZ† D̂ M̂)|²] / (d(d+1)), with D̂ the best local Ẑ rotations
 (or the identity if `optimize_local_z = false`).
 """
-function fidelity(r::GateResult; optimize_local_z::Bool = true)
+function QuantumOptics.fidelity(r::GateResult; optimize_local_z::Bool = true)
     M = _block(r)
     ov = optimize_local_z ? optimal_local_z(M)[3] : abs(_overlap(M, 0.0, 0.0))
     return (real(tr(M * M')) + ov^2) / 20

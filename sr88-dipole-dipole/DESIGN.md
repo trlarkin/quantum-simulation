@@ -83,8 +83,8 @@ struct ClassicalBO       <: MotionalRep end
 struct QuantumHarmonic   <: MotionalRep; nmax::Int; end
 struct QuantumGrid       <: MotionalRep; N::Int; L::Float64; end
 
-position(rep::MotionalRep, site::Int, t) # Real for ClassicalBO, operator otherwise
-# piece code uses position(...) and Julia dispatch handles the rest:
+atom_position(rep::MotionalRep, site::Int, t) # Real for ClassicalBO, operator otherwise
+# piece code uses atom_position(...) and Julia dispatch handles the rest:
 #   V_dd(R::Real)        -> number
 #   V_dd(R̂::Operator)    -> operator (diagonal on a grid; Ŵ f(D̂) Ŵ† in Fock)
 ```
@@ -221,7 +221,7 @@ for every layer. The scene can be drawn for one input $|ab\rangle$ or for all fo
 
 ```
 sr88-dipole-dipole/SrTools/
-  Project.toml             # deps: LinearAlgebra; Makie as a weak dependency
+  Project.toml             # deps: QuantumOptics, LinearAlgebra; Makie as a weak dependency
   src/
     SrTools.jl             # module + exports
     interface.jl           # NotImplemented error for missing interface methods
@@ -240,8 +240,14 @@ sr88-dipole-dipole/SrTools/
   examples/                # toy_compare.jl: full pipeline and every plot
 ```
 
+Hilbert spaces, states and operators are QuantumOptics.jl objects: `hilbert_space`
+returns a QO basis (`NLevelBasis` ⊗ … with `FockBasis` / `PositionBasis` factors for
+quantum motion), `represent` returns QO `Operator`s, and `propagate` is generic for every
+rep through `timeevolution.schroedinger_dynamic` (`Closed`) or `master_dynamic`
+(`Lindblad`, with `jump_operators`).
+
 `ClassicalBO` is implemented generically (basis, observers, trap and interaction
-operators, closed propagation) and is the reference for the other reps. Its laser
+operators) and is the reference for the other reps. Its laser
 operator is left open: where a classical atom "sees" the laser when the lower and upper
 levels sit in different wells is a physics choice to make together.
 

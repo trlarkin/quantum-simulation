@@ -3,6 +3,10 @@
 Layered simulation framework for the ⁸⁸Sr dipole–dipole CZ gate. The design is in
 [`../DESIGN.md`](../DESIGN.md).
 
+Hilbert spaces, states and operators are QuantumOptics.jl objects, and propagation
+uses `QuantumOptics.timeevolution` (Schrödinger for `Closed()`, master equation for
+`Lindblad`).
+
 Status: interfaces, metrics, comparison and plotting are in place; the Sr physics
 (lin-θ-lin trap, entangling laser, dipole–dipole) is not written yet. A toy model in
 `test/toy_model.jl` shows how pieces plug in.

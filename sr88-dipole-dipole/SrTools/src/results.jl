@@ -2,7 +2,7 @@
     Trajectory
 
 Time evolution of the four computational inputs in one layer.
-`states[k][i]` is the state (ket or density matrix) of input `k` at `t[i]`.
+`states[k][i]` is the state (QuantumOptics `Ket` or density `Operator`) of input `k` at `t[i]`.
 Plots read it only through the observer functions of `layer.motion`.
 """
 struct Trajectory{L<:Layer}
@@ -53,9 +53,11 @@ function readout(traj::Trajectory; mode::Symbol = :project)
 end
 
 """
-    simulate(layer, protocol; mode = :project) -> (GateResult, Trajectory)
+    simulate(layer, protocol; mode = :project, kwargs...) -> (GateResult, Trajectory)
+
+`kwargs` go to the solver via `propagate`.
 """
-function simulate(layer::Layer, protocol::GateProtocol; mode::Symbol = :project)
-    traj = propagate(layer, protocol)
+function simulate(layer::Layer, protocol::GateProtocol; mode::Symbol = :project, kwargs...)
+    traj = propagate(layer, protocol; kwargs...)
     return readout(traj; mode), traj
 end
