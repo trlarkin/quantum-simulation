@@ -1,4 +1,5 @@
 using Test, LinearAlgebra
+using QuantumOptics
 using SrTools
 
 include("toy_model.jl")
@@ -41,8 +42,11 @@ end
 @testset "ClassicalBO toy gate: phase equals ∫V dt" begin
     p = toy_protocol()
     layer = Layer(QubitOnly(), ClassicalBO(); name = :classical)
-    r, traj = simulate(layer, p)
-    @test leakage(r) ≈ 0 atol = 1e-10
+    tol = (reltol = 1e-10, abstol = 1e-12)
+    r, traj = simulate(layer, p; tol...)
+    @test hilbert_space(layer, p) == NLevelBasis(2) ⊗ NLevelBasis(2)
+    @test traj.states[1][end] isa Ket
+    @test leakage(r) ≈ 0 atol = 1e-8   # ODE solver, not exactly norm-preserving
     @test traj.t == p.tsave && length(traj.states[1]) == length(p.tsave)
 
     # conditional phase from the trap cancels; the |10⟩ interaction gives φ_c = +∫V dt
@@ -54,8 +58,15 @@ end
 
     # tune C3 so φ_c = π: a perfect CZ up to local Z
     C3 = 0.05 * π / φ
-    r_cz, _ = simulate(layer, toy_protocol(; C3))
+    r_cz, _ = simulate(layer, toy_protocol(; C3); tol...)
     @test fidelity(r_cz) ≈ 1 atol = 1e-8
+
+    # an extra internal level is just a bigger NLevelBasis; nothing else changes
+    layer3 = Layer(InternalLevels([L0, L1, :e]), ClassicalBO(); name = :with_e)
+    r3, traj3 = simulate(layer3, p; tol...)
+    @test hilbert_space(layer3, p) == NLevelBasis(3) ⊗ NLevelBasis(3)
+    @test conditional_phase(r3) ≈ conditional_phase(r) atol = 1e-8
+    @test length(SrTools.internal_populations(ClassicalBO(), layer3, p, traj3.states[1][1], 0.0)) == 9
 
     # observers and scene context work without a plotting backend
     ctx = scene_context(traj, p.T / 2; input = 3)
@@ -64,9 +75,9 @@ end
     @test SrTools.site_population(ctx, 1, L1) ≈ 1
 
     # comparison table
-    table, results, _ = compare([layer], p)
+    table, results, _ = compare([layer], p; tol...)
     @test table[1].layer == :classical
-    @test table[1].leakage ≈ 0 atol = 1e-10
+    @test table[1].leakage ≈ 0 atol = 1e-8
     sw = sweep([layer], c -> toy_protocol(; C3 = c), [0.01, 0.02])
     @test length(sw[:classical]) == 2
 end

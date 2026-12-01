@@ -7,12 +7,17 @@ The same gate (a `GateProtocol`, built from physics `AbstractPiece`s) can be sim
 at several levels of approximation (`Layer`s). Every layer returns the same
 `Trajectory` / `GateResult`, so metrics, comparisons and plots work for all of them.
 
-See `../DESIGN.md` for the full design. This version contains the interfaces only:
-concrete physics (trap potentials, laser, dipole–dipole) is still to be written.
+Hilbert spaces, states and operators are QuantumOptics.jl objects (bases, `Ket`s,
+`Operator`s), and propagation uses `QuantumOptics.timeevolution`. The 4×4 gate map in
+`GateResult` is a plain matrix, since it lives on the computational space only.
+
+See `../DESIGN.md` for the full design. Concrete physics (trap potentials, laser,
+dipole–dipole) is still to be written.
 """
 module SrTools
 
 using LinearAlgebra
+using QuantumOptics
 
 include("interface.jl")
 include("protocol.jl")
@@ -42,9 +47,10 @@ export KineticEnergy
 # internal levels, motion, environment, layers
 export InternalModel, QubitOnly, InternalLevels, levels, nlevels, computational_labels
 export MotionalRep, ClassicalBO, QuantumHarmonic, QuantumGrid
-export position, mean_position, motional_density, internal_populations, amplitude
+export atom_position, mean_position, motional_density, internal_populations, amplitude
 export Environment, Closed, Lindblad, ShotAveraged
-export Layer, hilbert_space, represent, hamiltonian, computational_embedding, propagate
+export Layer, hilbert_space, represent, hamiltonian, computational_embedding, propagate,
+       jump_operators
 
 # results, metrics, comparison
 export Trajectory, GateResult, readout, simulate

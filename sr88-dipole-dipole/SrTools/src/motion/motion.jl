@@ -17,13 +17,13 @@ depend on time.
 abstract type MotionalRep end
 
 """
-    position(rep, layer, protocol, site, level, t)
+    atom_position(rep, layer, protocol, site, level, t)
 
 R for `site` in internal `level`: a `Real` for `ClassicalBO`, an operator on the
 motional space for the quantum reps. Pieces are evaluated on whatever this returns.
 """
-position(rep::MotionalRep, layer, protocol, site::Int, level::Symbol, t) =
-    notimplemented(:position, rep, layer, protocol, site, level, t)
+atom_position(rep::MotionalRep, layer, protocol, site::Int, level::Symbol, t) =
+    notimplemented(:atom_position, rep, layer, protocol, site, level, t)
 
 # ---- observers: the only functions readout and plots rely on ----
 
