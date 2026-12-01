@@ -25,6 +25,9 @@ include("pieces/trap.jl")
 include("pieces/laser.jl")
 include("pieces/interaction.jl")
 include("pieces/kinetic.jl")
+include("pieces/examples/pinned_trap.jl")
+include("pieces/examples/harmonic_lattice_trap.jl")
+include("pieces/examples/entangling_laser.jl")
 include("internal.jl")
 include("motion/motion.jl")
 include("environment.jl")
@@ -40,13 +43,16 @@ include("drawing.jl")
 # protocol and pieces
 export AbstractPiece, GateProtocol, pieces, without, only_pieces, has_piece
 export AbstractTrap, potential, minima, trap_levels
-export AbstractLaser, rabi, detuning, wavevector, beam_profile, coupled_levels
+export AbstractLaser, rabi, detuning, wavevector, beam_profile, couplings
 export AbstractInteraction, interaction_energy, interacting_levels
 export KineticEnergy
 
+# example pieces (no loss)
+export PinnedTrapLossless, HarmonicLatticeTrapLossless, EntanglingLaserLossless, trap_frequency
+
 # internal levels, motion, environment, layers
 export InternalModel, QubitOnly, InternalLevels, levels, nlevels, computational_labels
-export MotionalRep, ClassicalBO, QuantumHarmonic, QuantumGrid
+export MotionalRep, ClassicalBO, QuantumHarmonic, QuantumGrid, motional_ground_state
 export atom_position, mean_position, motional_density, internal_populations, amplitude
 export Environment, Closed, Lindblad, ShotAveraged
 export Layer, hilbert_space, represent, hamiltonian, computational_embedding, propagate,
