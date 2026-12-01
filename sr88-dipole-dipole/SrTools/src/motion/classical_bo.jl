@@ -11,9 +11,12 @@ classical R misses the motional overlap ⟨χ_m|χ_m′⟩ (Franck–Condon fact
 Comparing against a quantum rep measures exactly this.
 
 Generic here (no physics): basis, observers, embedding, and the trap and interaction
-operators. Propagation is the generic QuantumOptics one in `layers.jl`. Not yet: the
-laser operator, because where the laser sees the atom (lower or upper branch path) is
-a physics choice still open.
+operators, and the laser operator. Propagation is the generic QuantumOptics one in
+`layers.jl`.
+
+Laser: where a classical atom "sees" the laser when its lower and upper levels sit at
+different points is a modelling choice. Set it with
+`Layer(...; options = Dict(AbstractLaser => :lower))` (default), `:upper` or `:mean`.
 """
 struct ClassicalBO <: MotionalRep end
 
@@ -92,6 +95,37 @@ function represent(layer::_CBOLayer, protocol::GateProtocol, int::AbstractIntera
                          atom_position(rep, layer, protocol, 2, c[2], t))) : 0.0
          for c in _configs(layer)]
     return _diag_op(layer, d)
+end
+
+function _level_index(layer, m)
+    i = findfirst(==(m), levels(layer.internal))
+    i === nothing && throw(ArgumentError("level $m is not in the layer's internal model " *
+        "$(levels(layer.internal)); use e.g. InternalLevels([:0, :1, :$m])"))
+    return i
+end
+
+"Laser: Σ_s Σ_(g,e,w) (w/2)[Ω(R_s, t)|e⟩⟨g|_s + h.c.] − Δ(t) Σ_s Σ_e |e⟩⟨e|_s."
+function represent(layer::_CBOLayer, protocol::GateProtocol, laser::AbstractLaser, t)
+    rep, b = layer.motion, hilbert_space(layer, protocol)
+    ab = _atom_basis(layer)
+    where_ = get(layer.options, AbstractLaser, :lower)
+    H = 0 * identityoperator(b)
+    Δ = detuning(laser, t)
+    uppers = unique(c[2] for c in couplings(laser))
+    for s in 1:protocol.nsites
+        for (g, e, w) in couplings(laser)
+            Rg = atom_position(rep, layer, protocol, s, g, t)
+            Re = atom_position(rep, layer, protocol, s, e, t)
+            R = where_ == :lower ? Rg : where_ == :upper ? Re : (Rg + Re) / 2
+            σ = transition(ab, _level_index(layer, e), _level_index(layer, g))   # |e⟩⟨g|
+            term = (w / 2) * rabi(laser, R, t) * embed(b, s, σ)
+            H += term + dagger(term)
+        end
+        for e in uppers
+            H -= Δ * embed(b, s, transition(ab, _level_index(layer, e), _level_index(layer, e)))
+        end
+    end
+    return H
 end
 
 represent(layer::_CBOLayer, protocol::GateProtocol, ::KineticEnergy, t) =

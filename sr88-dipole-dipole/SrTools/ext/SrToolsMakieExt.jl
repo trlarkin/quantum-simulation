@@ -43,6 +43,16 @@ function SrTools.draw!(ax, trap::AbstractTrap, ctx::SceneContext)
     end
 end
 
+"Pinned trap: no potential, so draw a pin (vertical tick) at each atom's chosen point per level."
+function SrTools.draw!(ax, trap::PinnedTrapLossless, ctx::SceneContext)
+    for (i, m) in enumerate(trap_levels(trap)), s in 1:ctx.protocol.nsites
+        haskey(trap.pins, (s, m)) || continue
+        x0 = minima(trap, m, s, ctx.t)
+        lines!(ax, [x0, x0], [0.0, 0.6]; color = (_color(i), 0.6), linewidth = 2)
+        scatter!(ax, [x0], [0.6]; color = _color(i), marker = :dtriangle, markersize = 10)
+    end
+end
+
 "Laser: a beam across the atoms, opacity ∝ |Ω₀(t)|/max|Ω₀|, arrow along k, Δ in the label."
 function SrTools.draw!(ax, laser::AbstractLaser, ctx::SceneContext)
     Ωmax = maximum(abs(rabi(laser, t)) for t in ctx.protocol.tsave)
@@ -140,7 +150,8 @@ const STYLES = [:solid, :dash, :dot, :dashdot]
 
 function SrTools.plot_populations(trajs)
     trajs = _aslist(trajs)
-    fig = Figure(size = (1000, 700))
+    fig = Figure(size = (1200, 700))
+    axs = []
     for k in 1:4
         ax = Axis(fig[fldmod1(k, 2)...]; title = "input |$(COMPUTATIONAL_INPUTS[k])⟩",
                   xlabel = "t", ylabel = "population")
@@ -156,8 +167,9 @@ function SrTools.plot_populations(trajs)
             lines!(ax, tr.t, leak; color = :black, linestyle = STYLES[mod1(j, 4)],
                    label = "leakage ($(layer.name))")
         end
-        k == 2 && axislegend(ax; position = :rt, labelsize = 9)
+        push!(axs, ax)
     end
+    Legend(fig[1:2, 3], axs[1]; labelsize = 9, framevisible = false)
     return fig
 end
 

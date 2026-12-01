@@ -35,7 +35,7 @@ end
     err = try rabi(Bare(), 0.0) catch e e end
     @test err isa SrTools.NotImplemented
     @test occursin("rabi", sprint(showerror, err))
-    lay = Layer(QubitOnly(), QuantumHarmonic(5))
+    lay = Layer(QubitOnly(), QuantumGrid(64, 4.0))
     @test_throws SrTools.NotImplemented propagate(lay, toy_protocol())
 end
 
@@ -80,4 +80,76 @@ end
     @test table[1].leakage ≈ 0 atol = 1e-8
     sw = sweep([layer], c -> toy_protocol(; C3 = c), [0.01, 0.02])
     @test length(sw[:classical]) == 2
+end
+
+@testset "example pieces (lossless)" begin
+    tol = (reltol = 1e-9, abstol = 1e-11)
+    lv = [L0, L1, :e]
+    withe = InternalLevels(lv)
+
+    @testset "PinnedTrapLossless + EntanglingLaserLossless: classical π pulse" begin
+        p = GateProtocol([PinnedTrapLossless([0.0, 5.0]; levels = lv), EntanglingLaserLossless(Ω = 1.0)]; T = π)
+        lay = Layer(withe, ClassicalBO())
+        _, tr = simulate(lay, p; tol...)
+        pop(k) = SrTools.internal_populations(lay.motion, lay, p, tr.states[k][end], p.T)
+        @test pop(1)["00"] ≈ 1 atol = 1e-6       # |0⟩ is not driven
+        @test pop(2)["0e"] ≈ 1 atol = 1e-6
+        @test pop(4)["ee"] ≈ 1 atol = 1e-6       # no interaction piece: independent atoms
+        @test_throws ArgumentError simulate(Layer(QubitOnly(), ClassicalBO()), p)  # :e missing
+    end
+
+    M, ω = 1.0, 1.0
+    statics = Dict((s, m) => float(s == 1 ? 0.0 : 10.0) for s in 1:2 for m in lv)
+
+    @testset "HarmonicLatticeTrapLossless: quantum ground state is stationary" begin
+        trap = HarmonicLatticeTrapLossless(mass = M, ω = ω, centers = statics, levels = lv)
+        p = GateProtocol([trap, KineticEnergy(M)]; T = 5.0, tsave = range(0, 5, length = 21))
+        q = Layer(QubitOnly(), QuantumHarmonic(8); name = :qh)
+        r, tr = simulate(q, p; tol...)
+        @test leakage(r) ≈ 0 atol = 1e-7
+        @test all(diagonal_phases(r) .≈ angle(cis(-ω * p.T)))  # two zero-point energies ω/2
+        @test mean_position(q.motion, q, p, tr.states[1][end], p.T, 2, L0) ≈ 10 atol = 1e-8
+        ρ = motional_density(q.motion, q, p, tr.states[1][end], p.T, 1, L0, range(-6, 6, length = 2001))
+        @test sum(ρ) * 12 / 2000 ≈ 1 atol = 1e-6
+    end
+
+    @testset "HarmonicLatticeTrapLossless: tightening fast excites motion, slow does not" begin
+        ramp(T) = t -> ω * (1 + sin(π * t / T)^2)       # ω → 2ω → ω
+        leak(T) = begin
+            trap = HarmonicLatticeTrapLossless(mass = M, ω = ramp(T), centers = statics, levels = lv)
+            p = GateProtocol([trap, KineticEnergy(M)]; T, tsave = range(0, T, length = 11))
+            leakage(first(simulate(Layer(QubitOnly(), QuantumHarmonic(12)), p; tol...)))
+        end
+        @test leak(40.0) < 1e-3
+        @test leak(1.0) > 1e-2
+    end
+
+    @testset "EntanglingLaserLossless with quantum motion: k = 0 matches classical, recoil reduces transfer" begin
+        pinned = PinnedTrapLossless([0.0, 10.0]; levels = lv)
+        trap = HarmonicLatticeTrapLossless(mass = M, ω = ω, centers = statics, levels = lv)
+        excited(lay, p) = (tr = simulate(lay, p; tol...)[2];
+                           SrTools.internal_populations(lay.motion, lay, p, tr.states[2][end], p.T)["0e"])
+        q = Layer(withe, QuantumHarmonic(8))
+        pc = GateProtocol([pinned, EntanglingLaserLossless(Ω = 1.0)]; T = π, tsave = [0.0, π])
+        pq(k) = GateProtocol([trap, KineticEnergy(M), EntanglingLaserLossless(Ω = 1.0, k = k)]; T = π,
+                             tsave = [0.0, π])
+        @test excited(q, pq(0.0)) ≈ excited(Layer(withe, ClassicalBO()), pc) atol = 1e-6
+        @test excited(q, pq(1.5)) < 0.9           # Lamb–Dicke η = k x₀ ≈ 1.06
+    end
+
+    @testset "dipole–dipole: quantum phase → classical phase for tight wells" begin
+        # small state-dependent shifts (≈ x₀) so the Fock basis about each site converges
+        pins = Dict((1, L0) => 1.0, (1, L1) => 1.02, (2, L0) => 1.98, (2, L1) => 2.0)
+        dd = ToyDD(0.04)
+        T = 5.0
+        pc = GateProtocol([PinnedTrapLossless(pins), dd]; T, tsave = [0.0, T])
+        rc, _ = simulate(Layer(QubitOnly(), ClassicalBO()), pc; tol...)
+        @test conditional_phase(rc) ≈ mod2pi(0.04 / 0.96^3 * T) atol = 1e-6
+        Mh, ωh = 400.0, 5.0                       # x₀ = 1/√(2Mω) = 0.016
+        trap = HarmonicLatticeTrapLossless(mass = Mh, ω = ωh, centers = pins)
+        pq = GateProtocol([trap, KineticEnergy(Mh), dd]; T, tsave = [0.0, T])
+        rq, _ = simulate(Layer(QubitOnly(), QuantumHarmonic(6)), pq; tol...)
+        @test abs(conditional_phase(rq) - conditional_phase(rc)) < 2e-3   # finite-width correction
+        @test leakage(rq) < 1e-3
+    end
 end

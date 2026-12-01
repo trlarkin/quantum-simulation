@@ -25,12 +25,25 @@ draw_scene(traj, 0.5)                   # every piece draws itself
 plot_populations(traj); plot_phases(traj); plot_motion(traj); plot_map(r)
 ```
 
+## Example pieces (`src/pieces/examples/`, no loss)
+
+| piece | what it is | layers |
+|---|---|---|
+| `PinnedTrapLossless` | atoms held classically at chosen points (static or `t -> x`), per site and level, V = 0 | `ClassicalBO` |
+| `HarmonicLatticeTrapLossless` | repeated harmonic wells ½Mω(t)²(R − c_{s,m}(t))², tightenable through ω(t) | `QuantumHarmonic` (or `ClassicalBO`) |
+| `EntanglingLaserLossless` | couples ground → excited manifold, `(lower, upper, weight)` list, Ω(t), Δ(t), φ(t), k, waist | both |
+
+`QuantumHarmonic(nmax)` treats R̂ and P̂ as operators in a Fock basis per atom; any
+function of position is built in the discrete-variable representation of R̂.
+`examples/lossless_pieces.jl` runs all three through classical and quantum layers and
+writes every plot.
+
 ## What to implement for a new piece
 
 | abstract type | required | optional |
 |---|---|---|
 | `AbstractTrap` | `potential(trap, m, R, t)`, `minima(trap, m, site, t)` | `trap_levels` |
-| `AbstractLaser` | `rabi(laser, t)`, `detuning(laser, t)`, `coupled_levels(laser)` | `wavevector`, `beam_profile` |
+| `AbstractLaser` | `rabi(laser, t)`, `detuning(laser, t)`, `couplings(laser)` | `wavevector`, `beam_profile` |
 | `AbstractInteraction` | `interaction_energy(int, (m₁, m₂), R₁, R₂)`, `interacting_levels(int)` | |
 | any piece | `represent(layer, protocol, piece, t)` for each motional rep | `draw!(ax, piece, ctx)`, `zorder` |
 
