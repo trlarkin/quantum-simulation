@@ -109,14 +109,15 @@ function _draw_atoms!(ax, ctx::SceneContext, lv)
     end
 end
 
-function _draw_scene!(ax, traj::Trajectory, t, input)
-    ctx = scene_context(traj, t; input)
+function _draw_scene!(ax, traj::Trajectory, t, input; xs = nothing)
+    ctx = scene_context(traj, t; input, xs)
     lv = _scene_levels(traj.protocol, traj.layer)
     for pc in sort(pieces(traj.protocol); by = zorder)
         SrTools.draw!(ax, pc, ctx)
     end
     _draw_atoms!(ax, ctx, lv)
     ylims!(ax, -0.1, 1.5)
+    xlims!(ax, ctx.xs[1] - 0.05 * (ctx.xs[end] - ctx.xs[1]), ctx.xs[end] + 0.05 * (ctx.xs[end] - ctx.xs[1]))
     ax.title = "|$(COMPUTATIONAL_INPUTS[input])⟩  t = $(round(ctx.t, sigdigits = 4))"
     return ctx
 end
@@ -140,15 +141,31 @@ function SrTools.draw_scene(traj::Trajectory, t::Real; input = :all)
     return fig
 end
 
-function SrTools.animate_scene(traj::Trajectory, filename::AbstractString; input = :all, fps = 30)
+"""
+    animate_scene(traj, filename; input = :all, fps = 30, every = 1, xs = nothing)
+
+`draw_scene` over the saved times (every `every`-th one), written to `filename`
+(.mp4, .gif, .mkv, .webm). The x-range is fixed from the first frame (or `xs`) so the
+picture does not jump between frames.
+"""
+function SrTools.animate_scene(traj::Trajectory, filename::AbstractString; input = :all, fps = 30,
+                               every::Int = 1, xs = nothing)
     ins = _inputs(input)
-    fig = Figure(size = length(ins) == 4 ? (1000, 700) : (600, 380))
+    xs === nothing && (xs = scene_context(traj, traj.t[1]; input = first(ins)).xs)
+    fig = Figure(size = length(ins) == 4 ? (1000, 720) : (600, 400))
+    Label(fig[0, 1:min(2, length(ins))], "layer: $(traj.layer.name)"; fontsize = 16, font = :bold)
     axs = [Axis(fig[fldmod1(j, 2)...]; xlabel = "x", yticksvisible = false,
                 yticklabelsvisible = false) for j in eachindex(ins)]
-    record(fig, filename, traj.t; framerate = fps) do t
-        for (ax, k) in zip(axs, ins)
+    record(fig, filename, traj.t[1:every:end]; framerate = fps) do t
+        for (j, (ax, k)) in enumerate(zip(axs, ins))
             empty!(ax)
-            _draw_scene!(ax, traj, t, k)
+            _draw_scene!(ax, traj, t, k; xs)
+            if j == 1
+                try
+                    axislegend(ax; position = :rt, labelsize = 9, framevisible = false)
+                catch
+                end
+            end
         end
     end
     return filename

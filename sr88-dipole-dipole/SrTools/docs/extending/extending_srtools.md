@@ -578,8 +578,31 @@ custom laser label from §11:
 
 ![laser scene](img/scene_laser_classical.png)
 
-`animate_scene(traj, "gate.mp4"; input = 3)` writes the same picture as a movie over all
-saved times.
+### The whole gate: `animate_scene(traj, filename; input = :all, fps, every, xs)`
+
+`animate_scene` writes the same picture as a movie over the saved times (`.mp4` or `.gif`,
+from the file extension). `every = 2` keeps every second saved time, and `xs` fixes the
+x range (by default the range of the first frame, so the axes do not jump). The script
+[`make_animations.jl`](make_animations.jl) renders scenario A over the whole gate,
+t = 0 → T, for both layers:
+
+```julia
+r, traj = simulate(layer, p; method = :expm, dt = 0.02)
+animate_scene(traj, "gate_$(layer.name).mp4"; fps = 20)             # all 161 frames
+animate_scene(traj, "gate_$(layer.name).gif"; fps = 10, every = 2)  # lighter
+```
+
+Classical (F = 1.0000): the atoms are points that ride the minima of the moving lattices.
+
+![classical gate animation](img/gate_classical.gif)
+
+Quantum, `QuantumHarmonic(6)` (F = 0.99937): the atoms are wavepackets |χ(x)|² that follow
+the same wells; the small infidelity is the motion that the transport leaves behind.
+
+![quantum gate animation](img/gate_quantum.gif)
+
+Full-frame-rate versions: [gate_classical.mp4](img/gate_classical.mp4),
+[gate_quantum.mp4](img/gate_quantum.mp4). For one input only, pass e.g. `input = 3`.
 
 ### Where each input goes: `plot_populations(trajs)`
 
