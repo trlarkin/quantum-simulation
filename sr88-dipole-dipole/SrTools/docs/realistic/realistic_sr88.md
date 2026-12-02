@@ -1,0 +1,276 @@
+# A realistic ⁸⁸Sr CZ gate: ³P₂ qubit, ³S₁ lattice, ³D₃ dipole–dipole
+
+This is the tutorial gate (see [`../extending/extending_srtools.md`](../extending/extending_srtools.md))
+rebuilt with physical ⁸⁸Sr numbers instead of dimensionless toy values. Everything is in
+[`sr88_physics.jl`](sr88_physics.jl) (constants and pieces),
+[`run_realistic.jl`](run_realistic.jl) (gate, sweeps, figures, animation) and
+[`transport_quantum.jl`](transport_quantum.jl) (quantum check of the motion).
+
+**Short version.**
+
+- With a 4-level model {|0⟩, |1⟩, |e⟩, |f⟩}, the scheme works on paper: closest distance
+  50 nm, a 0.5 µs 2π pulse, F = 0.997 (lossless).
+- The ³D₃ lifetime (2.8 µs) costs a further ≈ 4 % (Γ∫n_e dt).
+- With all of ³P₂ and ³D₃ (12 levels per atom), the |1⟩₁|0⟩₂ pair is **not** blockaded:
+  |e 0⟩ sits in a nearly dark exchange state (eigenvalues 0 and 0.3 MHz carry 89 % of
+  its weight), so F = 0.61. Section 6 explains why.
+- The motion is adiabatic for 40 µs ramps. At V₀ = h × 1 MHz the wavepackets
+  (x₀ = 21 nm) overlap at 50 nm, so the default lattice depth is now h × 10 MHz.
+
+## 1. Units and constants
+
+ħ = 1, lengths in µm, times in µs, so energies are angular frequencies in rad/µs
+(2π × 1 MHz = 2π rad/µs). The mass is M = m/ħ = 1384 µs/µm².
+
+| quantity | value | where |
+|---|---|---|
+| ³P₂ → ³D₃ (5s4d) wavelength | 2.923 µm | arXiv:2606.02560 |
+| ³D₃ linewidth Γ | 2π × 57 kHz (τ = 2.8 µs), decays only to ³P₂ | arXiv:2606.02560 |
+| stretched dipole d = ⟨³D₃ 3\|d₊₁\|³P₂ 2⟩ | 5.34 D (computed from Γ, λ; matches the paper) | `dipole_debye()` |
+| C₃ = d²/4πε₀ (stretched, R ∥ z) | 2π × 4.30 kHz·µm³ | `C3_stretched()` |
+| ³P₂ → ³S₁ | 707.2 nm; lattice at λ = 708 nm, a = 354 nm | `Sr3S1Lattice` |
+| Landé g | ³P₂: 3/2, ³D₃: 4/3 | `g_P2`, `g_D3` |
+| ³P₂–³P₂ magnetic C₃ prefactor (μ₀/4π)(gμ_B)² | 2π × 0.029 Hz·µm³ | `C3_magnetic()` |
+
+So the ³D₃ exchange is about 10⁵ × stronger than the ³P₂ magnetic interaction. At 50 nm,
+|⟨1f|V̂|e0⟩| = C₃/(√15 R³) = 2π × 8.9 MHz. At the lattice spacing, |⟨1e|V̂|e1⟩| = C₃/a³ =
+2π × 97 kHz.
+
+## 2. Levels
+
+Labels are single characters, as the SrTools scene helpers expect:
+
+| ³P₂ m | −2 | −1 | 0 | +1 | +2 |
+|---|---|---|---|---|---|
+| label | `:0` (qubit) | `:a` | `:b` | `:c` | `:1` (qubit) |
+
+| ³D₃ m | −3 | −2 | −1 | 0 | +1 | +2 | +3 |
+|---|---|---|---|---|---|---|---|
+| label | `:r` | `:s` | `:f` | `:u` | `:v` | `:w` | `:e` |
+
+The quantization axis z is the lattice axis, which is also the atom axis and the B field.
+
+## 3. The pieces
+
+**`Sr3S1Lattice`: the spin-dependent lin-θ-lin lattice near ³P₂ → ³S₁.** The light is two
+σ± standing waves shifted by ±θ/2. A ³P₂ level m sees each one with Clebsch–Gordan weight
+|⟨2 m;1 ±1|1 m±1⟩|². Because ³S₁ has no |m| = 3:
+
+- m = −2 sees **only** σ⁺,
+- m = +2 sees **only** σ⁻,
+
+so the qubit lattices are perfectly spin-dependent. The intermediate m see a weighted
+mixture. The ³D₃ polarizability near 707 nm is not modelled. By default a ³D₃ level m
+follows the ³P₂ level m − 1 it is excited from, so |e⟩ rides with |1⟩; change this with
+`D3_parent`. arXiv:2606.02560 found that 597 nm is magic for the ±2 → ±3 lines, which may
+be a better choice than this assumption. The lattice is lossless here: scattering from the
+near-resonant light is left out.
+
+Transport ramps θ from 0 to θ_max = π(1 − d_min/a) in 40 µs with a sin² profile, holds it
+for 1 µs, and ramps back. That brings |1⟩ of atom 1 to d_min from |0⟩ of atom 2.
+
+**`zeeman_frame(B)`: a `LevelShifts` piece, new in SrTools.** It works in the frame that
+removes g_P m μ_B B from every ³P₂ level and keeps the laser resonant on |1⟩ → |e⟩. In that
+frame all ³P₂ levels have zero energy, and the ³D₃ level m has δ_m = (3 − m) μ_B B / 6.
+Both the laser and the exchange stay time-independent in this frame.
+
+**`sr_3D3_laser(; Ω)`.** This is a σ⁺ beam at 2.923 µm along z, with recoil
+k = 2π/2.923 µm. It drives every ³P₂ m → ³D₃ m+1 with weight ⟨2 m;1 1|3 m+1⟩: 1 for
+|1⟩ → |e⟩ and 1/√15 for |0⟩ → |f⟩, which is off-resonant by (2/3) μ_B B. The pulse is a
+sin² 2π pulse of length τ, centred in the hold.
+
+**`SrDipoleExchange`: uses the new off-diagonal interaction interface.** The operator is
+V̂ = (C₃/R³)[d̂₁·d̂₂ − 3d̂₁ᶻd̂₂ᶻ]. It is built numerically from Wigner–Eckart dipole matrices on
+all 12 levels, so every Clebsch–Gordan factor and sign comes from the algebra rather than
+by hand. Two simplifications apply:
+
+- the rotating-wave approximation keeps only terms that conserve the number of ³D₃
+  excitations (|gg⟩ ↔ |ee⟩ is 2ω₀ ≈ 2 × 103 THz off resonance);
+- there are no permanent dipoles, so every term is off-diagonal.
+
+**`SrMagneticDipole`.** This is the Ising part of the ³P₂–³P₂ magnetic interaction,
+−2(μ₀/4π)(gμ_B)² m₁m₂/R³.
+
+### What SrTools gained for this
+
+- `interaction_couplings(int)` / `coupling_energy(int, from, to, R₁, R₂)`: optional
+  off-diagonal two-atom couplings. `ClassicalBO` evaluates them at the mean branch
+  positions, and `QuantumHarmonic` evaluates them on R̂₁, R̂₂. The Hermitian conjugate is
+  added for you. The scene draws them as purple dashed links labelled |J|.
+- `LevelShifts(:f => δ, ...)`: single-atom energies, which can depend on time.
+- `propagate(...; method = :expm, dt = t -> ...)`: the time step can be a function, so it
+  is fine during the pulse and coarse during the transport.
+- `ClassicalBO` builds its diagonal and exchange operators directly from matrix indices. This
+  made the 12-level model about 15× faster (≈ 20 s per gate).
+
+## 4. The gate, classical positions, 4 levels
+
+```julia
+p, info = sr88_gate(; levels = [Symbol("0"), Symbol("1"), :e, :f])   # all defaults physical
+L = Layer(InternalLevels([Symbol("0"), Symbol("1"), :e, :f]), ClassicalBO())
+r, traj = simulate(L, p; method = :expm, dt = gate_dt(info))
+```
+
+Defaults:
+
+- λ = 708 nm, V₀ = h × 10 MHz, so ω = 2π × 426 kHz and x₀ = 11.6 nm;
+- d_min = 50 nm, so θ_max = 0.859π;
+- T_ramp = 40 µs, so T = 81 µs;
+- τ = 0.5 µs, so the peak Ω is 2π × 4 MHz;
+- B = 5 G.
+
+How it works: the 2π pulse gives −1 to every |1⟩ that is not blockaded.
+
+| input | what happens | sign |
+|---|---|---|
+| \|01⟩ | atom 2's \|1⟩ is far from atom 1's \|0⟩ | −1 |
+| \|10⟩ | atom 1's \|1⟩ is 50 nm from atom 2's \|0⟩ and blockaded by \|e0⟩ ↔ \|1f⟩ | +1 |
+| \|11⟩ | both \|1⟩ are a apart (J = 97 kHz ≪ Ω), so both atoms do 2π | +1 |
+
+So φ_c = −π, a CZ up to local Z rotations.
+
+| model | F (lossless) | φ_c (rad) | leakage | Γ∫n_e dt per input (00, 01, 10, 11) |
+|---|---|---|---|---|
+| classical, 4 levels {0,1,e,f} | 0.99689 | 3.3141 | 1.6e-03 | 0.002, 0.051, 0.006, 0.100 |
+| classical, all 12 levels | 0.60787 | 0.0918 | 1.7e-02 | 0.002, 0.051, 0.059, 0.100 |
+
+Γ∫n_e dt is the expected number of photons scattered from ³D₃ during the pulse, an estimate
+of the spontaneous-emission error that the lossless model leaves out. Since |e⟩ decays only
+to |1⟩ this is not leakage, but the photon still dephases the qubit.
+
+![scene at the hold](img/scene_hold.png)
+
+The populations during the pulse (4-level model) show |01⟩ doing a full 2π, |11⟩ going
+through |ee⟩, and |10⟩ staying blockaded:
+
+![populations during the pulse](img/populations_pulse.png)
+
+![phases](img/phases.png)
+
+![map](img/map.png)
+
+The whole gate, all four inputs (4-level model). The frames are dense during the pulse,
+so it plays in slow motion there.
+
+![realistic gate](img/gate_realistic_classical.gif)
+
+Full frame rate: [gate_realistic_classical.mp4](img/gate_realistic_classical.mp4).
+
+## 5. How close is close enough? (4 levels)
+
+| d_min (nm) | τ (µs) | F (lossless) | φ_c | leakage | mean Γ∫n_e dt |
+|---|---|---|---|---|---|
+| 30 | 0.25 | 0.92680 | 3.7548 | 5.5e-02 | 0.023 |
+| 30 | 0.50 | 0.98398 | 3.6950 | 8.1e-04 | 0.038 |
+| 30 | 1.00 | 0.98597 | 3.6477 | 1.3e-03 | 0.076 |
+| 40 | 0.25 | 0.92151 | 3.3620 | 7.6e-02 | 0.025 |
+| 40 | 0.50 | 0.99622 | 3.3807 | 9.3e-04 | 0.039 |
+| 40 | 1.00 | 0.99649 | 3.3516 | 1.3e-03 | 0.076 |
+| 50 | 0.25 | 0.86504 | 3.2313 | 1.3e-01 | 0.031 |
+| 50 | 0.50 | 0.99689 | 3.3141 | 1.6e-03 | 0.040 |
+| 50 | 1.00 | 0.99787 | 3.2702 | 1.3e-03 | 0.076 |
+| 70 | 0.25 | 0.51504 | 5.8591 | 2.5e-01 | 0.039 |
+| 70 | 0.50 | 0.87317 | 4.3779 | 5.5e-02 | 0.054 |
+| 70 | 1.00 | 0.97184 | 3.8168 | 5.7e-03 | 0.083 |
+| 100 | 0.25 | 0.55519 | 0.0104 | 7.8e-02 | 0.031 |
+| 100 | 0.50 | 0.62655 | 6.0113 | 4.2e-02 | 0.056 |
+| 100 | 1.00 | 0.69446 | 5.7518 | 1.5e-02 | 0.104 |
+| 150 | 0.25 | 0.56576 | 0.0121 | 6.1e-02 | 0.030 |
+| 150 | 0.50 | 0.60338 | 6.2497 | 5.5e-03 | 0.052 |
+| 150 | 1.00 | 0.61685 | 6.1918 | 2.3e-03 | 0.102 |
+
+![sweep](img/sweep_dmin.png)
+
+- The blockade needs d_min ≲ 50 nm, which is your "very close" (J ∝ 1/R³ with the weak
+  1/√15 Clebsch–Gordan factor of |0⟩ → |f⟩).
+- A short pulse (0.25 µs) fails because Ω becomes comparable to J. A long pulse pays in
+  Γ∫n_e dt, which is about 0.15 × τ/µs per excited atom.
+- φ_c is about 0.17 rad off π at the optimum, which tuning the pulse could recover.
+
+## 6. The 12-level model: why |10⟩ is not blockaded
+
+The pulse drives |10⟩ → |e0⟩. In the full manifolds, the exchange couples |e0⟩ to
+|1f⟩, |wa⟩, |cu⟩, |vb⟩, |aw⟩, |uc⟩, |bv⟩, |0e⟩ and |f1⟩: all states with M = 1 and one
+³D₃ excitation. Diagonalising this block at R = 50 nm and B = 5 G (`run_realistic.jl`, §1b)
+gives the following (eigenvalue/2π and weight of |e0⟩):
+
+| E/2π (MHz) | −24.4 | −18.0 | **−0.005** | **0.30** | 23.9 | 30.2 |
+|---|---|---|---|---|---|---|
+| weight of \|e0⟩ | 0.027 | 0.030 | **0.447** | **0.442** | 0.020 | 0.020 |
+
+89 % of |e0⟩ sits within 0.3 MHz of zero, far below Ω = 2π × 4 MHz, so the laser drives
+it almost as if there were no interaction. The direct coupling |e0⟩ ↔ |1f⟩ is weak
+(1/√15), while |1f⟩ couples strongly (Clebsch–Gordan factors of order 1) to the other
+non-stretched states. The strong couplings form their own split-off states and leave a
+near-dark combination that contains |e0⟩. Changing B (5 to 100 G) does not fix it: F stays
+between 0.63 and 0.87, and the pair leaks into ³P₂ m = ±1.
+
+By contrast, |e1⟩ ↔ |1e⟩ (both stretched) is a clean two-state problem: M = 5 has only
+those two states.
+
+What this suggests:
+
+- the 4-level picture overestimates the blockade between opposite stretched states;
+- a blockade between same-spin (stretched–stretched) atoms is clean, but lin-θ-lin moves
+  equal spins together, so they stay a apart (J = 97 kHz);
+- the options are a transport that brings |1⟩ next to |1⟩, a different excitation
+  (e.g. σ⁻ from |0⟩ to m = −3 as well), or a stronger, non-perturbative blockade.
+
+This is the place to test your own scheme. Pass `levels = ALL_LEVELS` to `sr88_gate` and
+the matching `InternalLevels`, as `run_realistic.jl` does.
+
+## 7. Quantum motion
+
+`QuantumHarmonic` (a Fock basis around each site) cannot represent these moves. Each branch
+moves by (a − d_min)/2 ≈ 150 nm, which is 7 to 13 x₀. A large Fock basis spans the
+neighbouring wells and produces spurious low-energy states; we hit this first. So
+[`transport_quantum.jl`](transport_quantum.jl) propagates each atom on a 1 nm position grid
+(Crank–Nicolson) in its own spin lattice. The two atoms only couple through the
+interaction, which acts for about 1 µs at the closest point.
+
+| V₀/h (MHz) | x₀ (nm) | T_ramp (µs) | 1 − P₀ at the hold | ⟨n⟩ at the hold | 1 − P₀ at the end |
+|---|---|---|---|---|---|
+| 1 | 20.7 | 10 | 1.4e-01 | 0.16 | 4.2e-01 |
+| 1 | 20.7 | 20 | 1.6e-03 | 1.6e-03 | 3.8e-03 |
+| 1 | 20.7 | 40 | 7.8e-04 | 7.5e-04 | 2.2e-03 |
+| 10 | 11.6 | 10 | 1.0e-02 | 1.0e-02 | 2.0e-02 |
+| 10 | 11.6 | 20 | 3.0e-04 | 3.0e-04 | 1.3e-04 |
+| 10 | 11.6 | 40 | 1.9e-06 | 1.9e-06 | 2.1e-06 |
+
+(The numbers are the same for atom 1 in |1⟩ and atom 2 in |0⟩, by symmetry.)
+
+At the hold, the relative distance R = x₂ − x₁ of the |1⟩₁|0⟩₂ pair is a distribution, not
+a number:
+
+| V₀/h | ⟨R⟩ | σ_R | P(R < 20 nm) | P(R < 0) | J(⟨R⟩)/2π | ⟨J⟩/2π over the packets (\|R\| > 10 nm) |
+|---|---|---|---|---|---|---|
+| 1 MHz | 48.7 nm | 29.8 nm | 0.16 | 0.05 | 9.6 MHz | 57 MHz |
+| 10 MHz | 50.1 nm | 16.5 nm | 0.03 | 0.001 | 8.9 MHz | 25 MHz |
+
+![packets at the hold](img/packets_hold.png)
+
+- At h × 1 MHz the two packets overlap: 5 % of the pair has crossed. Contact (s-wave)
+  collisions between ³P₂ atoms, which are lossy, would then matter, and SrTools does not
+  model them. This is why the default depth is h × 10 MHz.
+- Because of the 1/R³ tail, the average coupling is several times J(⟨R⟩). The classical
+  layer uses J(⟨R⟩), so it underestimates the spread of blockade shifts. A two-atom quantum
+  layer able to hold these displacements (a moving-frame harmonic basis, or the `QuantumGrid`
+  stub with split-operator steps) is the next piece of SrTools to write.
+
+## 8. Reproduce
+
+```
+julia --project=<env> docs/realistic/run_realistic.jl        # ≈ 4 min (FULL=false skips the 12-level run)
+julia --project=<env> docs/realistic/transport_quantum.jl    # ≈ 3 min
+```
+
+## References
+
+- K. Holman et al., "A Mid-Infrared Platform Based on Strontium Tweezer Arrays",
+  arXiv:2606.02560 (³P₂ → ³D₃ at 2.923 µm, Γ = 2π × 57 kHz, d = 5.34 D, 597 nm magic).
+- J. B. Mickelson et al., "Repumping and spectroscopy of laser-cooled Sr atoms using the
+  (5s5p)³P₂–(5s4d)³D₂ transition", arXiv:0907.2270.
+- D. Jaksch et al., "Entanglement of atoms via cold controlled collisions",
+  arXiv:quant-ph/9810087 (spin-dependent lattice transport for conditional phases).
+- M. Saffman, T. G. Walker, K. Mølmer, "Quantum information with Rydberg atoms",
+  arXiv:0909.4777 (dipole blockade gates and their error budget).

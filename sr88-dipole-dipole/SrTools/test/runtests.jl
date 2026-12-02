@@ -164,3 +164,41 @@ end
     @test length(tr.states[1]) == length(p.tsave)
     @test_throws ArgumentError simulate(layer, p; method = :expm)
 end
+
+# an off-diagonal (exchange) interaction: |e 1⟩ ↔ |1 e⟩ with J = C/R³
+struct ToyExchange <: AbstractInteraction
+    C::Float64
+end
+SrTools.interacting_levels(::ToyExchange) = Tuple{Symbol,Symbol}[]
+SrTools.interaction_energy(::ToyExchange, ::Tuple{Symbol,Symbol}, R1, R2) = 0.0
+SrTools.interaction_couplings(::ToyExchange) = [((:e, L1), (L1, :e))]
+SrTools.coupling_energy(x::ToyExchange, from, to, R1, R2) = x.C / abs(R2 - R1)^3
+
+@testset "exchange couplings and level shifts" begin
+    lv = InternalLevels([L0, L1, :e])
+    pins = Dict((s, m) => float(s) for s in 1:2 for m in (L0, L1, :e))
+    p = GateProtocol([PinnedTrapLossless(pins), ToyExchange(0.3), LevelShifts(:e => 0.7)];
+                     T = 1.0, tsave = [0.0, 1.0])
+    L = Layer(lv, ClassicalBO())
+    H = hamiltonian(L, p, 0.0)
+    k(a, b) = SrTools.config_ket(L, (a, b))
+    @test dagger(k(L1, :e)) * H * k(:e, L1) ≈ 0.3
+    @test dagger(k(:e, L1)) * H * k(L1, :e) ≈ 0.3
+    @test dagger(k(:e, :e)) * H * k(:e, :e) ≈ 1.4
+    @test dagger(k(:e, L0)) * H * k(:e, L0) ≈ 0.7
+    # quantum motion, tight wells: the same matrix element between motional ground states
+    Mh, ωh = 400.0, 5.0
+    trap = HarmonicLatticeTrapLossless(mass = Mh, ω = ωh, centers = pins)
+    pq = GateProtocol([trap, KineticEnergy(Mh), ToyExchange(0.3), LevelShifts(:e => 0.7)];
+                      T = 1.0, tsave = [0.0, 1.0])
+    Lq = Layer(lv, QuantumHarmonic(6))
+    Hq = hamiltonian(Lq, pq, 0.0)
+    χ = [motional_ground_state(Lq, pq, s, L1) for s in 1:2]
+    kq(a, b) = SrTools._int_ket(Lq, (a, b)) ⊗ χ[1] ⊗ χ[2]
+    @test real(dagger(kq(L1, :e)) * Hq * kq(:e, L1)) ≈ 0.3 rtol = 5e-3   # ⟨1/R³⟩ over the packets
+    @test norm(Hq.data - Hq.data') < 1e-10
+    # dt as a function of time
+    r1, _ = simulate(Layer(QubitOnly(), ClassicalBO()), toy_protocol(); method = :expm, dt = 0.01)
+    r2, _ = simulate(Layer(QubitOnly(), ClassicalBO()), toy_protocol(); method = :expm, dt = t -> 0.01)
+    @test r1.M ≈ r2.M
+end

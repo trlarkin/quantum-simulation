@@ -75,8 +75,18 @@ motional_density(::ClassicalBO, layer, protocol, ψ, t, site::Int, level::Symbol
 
 # ---- operators (diagonal pieces only) ----
 
-# Σ_c d_c |c⟩⟨c|
-_diag_op(layer, d) = sum(d[i] * projector(config_ket(layer, c)) for (i, c) in enumerate(_configs(layer)))
+# index of configuration (a, b) in the NLevel ⊗ NLevel basis (first factor runs fastest)
+_cidx(layer, c) = _level_index(layer, c[1]) + (_level_index(layer, c[2]) - 1) * nlevels(layer.internal)
+
+# Σ_c d_c |c⟩⟨c|, built directly from the matrix (fast for many levels)
+function _diag_op(layer, d)
+    b = _atom_basis(layer) ⊗ _atom_basis(layer)
+    D = zeros(ComplexF64, length(b), length(b))
+    for (i, c) in enumerate(_configs(layer))
+        D[_cidx(layer, c), _cidx(layer, c)] = d[i]
+    end
+    return DenseOperator(b, D)
+end
 
 "Trap: diagonal, V_{m₁}(R₁) + V_{m₂}(R₂) evaluated on each branch's own path."
 function represent(layer::_CBOLayer, protocol::GateProtocol, trap::AbstractTrap, t)
@@ -94,8 +104,23 @@ function represent(layer::_CBOLayer, protocol::GateProtocol, int::AbstractIntera
                          atom_position(rep, layer, protocol, 1, c[1], t),
                          atom_position(rep, layer, protocol, 2, c[2], t))) : 0.0
          for c in _configs(layer)]
-    return _diag_op(layer, d)
+    H = _diag_op(layer, d)
+    kept = Set(levels(layer.internal))
+    for (from, to) in interaction_couplings(int)
+        all(in(kept), (from..., to...)) || continue
+        R = [(atom_position(rep, layer, protocol, s, from[s], t) +
+              atom_position(rep, layer, protocol, s, to[s], t)) / 2 for s in 1:2]
+        J = coupling_energy(int, from, to, R[1], R[2])
+        i, j = _cidx(layer, to), _cidx(layer, from)
+        H.data[i, j] += J
+        H.data[j, i] += conj(J)
+    end
+    return H
 end
+
+"Level shifts: diagonal, δ_{m₁}(t) + δ_{m₂}(t)."
+represent(layer::_CBOLayer, protocol::GateProtocol, ls::LevelShifts, t) =
+    _diag_op(layer, [level_shift(ls, c[1], t) + level_shift(ls, c[2], t) for c in _configs(layer)])
 
 function _level_index(layer, m)
     i = findfirst(==(m), levels(layer.internal))

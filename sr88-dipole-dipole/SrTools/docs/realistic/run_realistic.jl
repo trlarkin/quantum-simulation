@@ -1,0 +1,120 @@
+# Realistic ⁸⁸Sr CZ gate: numbers, figures and animations for `realistic_sr88.md`.
+#   julia --project=<env with SrTools, QuantumOptics, CairoMakie> docs/realistic/run_realistic.jl
+# Also runs the 12-level (all of ³P₂ and ³D₃) classical model; FULL=false skips it.
+using SrTools, QuantumOptics, CairoMakie, Printf, LinearAlgebra
+include(joinpath(@__DIR__, "..", "extending", "custom_pieces.jl"))   # ManifoldLaser
+include(joinpath(@__DIR__, "sr88_physics.jl"))
+img(name) = joinpath(@__DIR__, "img", name)
+mkpath(joinpath(@__DIR__, "img"))
+FULL = get(ENV, "FULL", "true") == "true"
+
+const RED = [Symbol("0"), Symbol("1"), :e, :f]
+classical(lv; name = :classical) = Layer(InternalLevels(lv), ClassicalBO(); name)
+
+"""
+Γ ∫ (number of atoms in ³D₃) dt over the pulse, for each input: the estimated
+spontaneous-emission error (³D₃ m=+3 decays only to |1⟩, but the photon still carries
+away which-path information). Population left in ³D₃ after the pulse shows up as leakage.
+"""
+function decay_error(traj, info)
+    map(1:4) do k
+        n = map(eachindex(traj.t)) do i
+            pops = internal_populations(traj.layer.motion, traj.layer, traj.protocol,
+                                        traj.states[k][i], traj.t[i])
+            sum(v * count(c -> is_D3(Symbol(c)), collect(lab)) for (lab, v) in pops)
+        end
+        Γ_D3 * sum((n[i] + n[i+1]) / 2 * (traj.t[i+1] - traj.t[i]) for i in 1:length(n)-1
+                   if info.t0 - 1e-9 <= traj.t[i] && traj.t[i+1] <= info.t0 + info.τ + 1e-9; init = 0.0)
+    end
+end
+
+# ── 1. default gate, classical positions ──
+p, info = sr88_gate(; levels = RED)
+@printf("a = %.1f nm, θmax = %.3fπ, ω/2π = %.1f kHz, x₀ = %.1f nm, T = %.1f µs\n",
+        1e3info.a, info.θmax / π, 1e3info.ω / 2π, 1e3info.x0, info.T)
+@printf("C₃(stretched)/2π = %.3f kHz·µm³, d = %.2f D, |J(e0↔1f)|/2π at dmin = %.2f MHz, at a: |J(e1↔1e)|/2π = %.3f MHz\n",
+        1e3C3_stretched() / 2π, dipole_debye(), C3_stretched() / sqrt(15) / 0.05^3 / 2π,
+        C3_stretched() / info.a^3 / 2π)
+L = classical(RED)
+r, traj = simulate(L, p; method = :expm, dt = gate_dt(info))
+dec = decay_error(traj, info)
+println("\n| model | F (lossless) | φ_c (rad) | leakage | Γ∫n_e dt per input |")
+println("|---|---|---|---|---|")
+row(name, r, dec) = @printf("| %s | %.5f | %.4f | %.2e | %s |\n", name, fidelity(r),
+                            conditional_phase(r), leakage(r), join((@sprintf("%.3f", d) for d in dec), ", "))
+row("classical, 4 levels {0,1,e,f}", r, dec)
+if FULL
+    pF, infoF = sr88_gate()
+    rF, trajF = simulate(classical(ALL_LEVELS; name = :classical_full), pF; method = :expm, dt = gate_dt(infoF))
+    row("classical, all 12 levels", rF, decay_error(trajF, infoF))
+end
+
+# ── 1b. why the full model blocks |10⟩ poorly: the |e0⟩ exchange manifold ──
+"Eigenvalues (MHz) of the exchange + Zeeman Hamiltonian in the manifold connected to `start`, with weight on it."
+function manifold(start; R = 0.05, B = 5.0)
+    x, zf = SrDipoleExchange(), zeeman_frame(B)
+    comp = Set([start]); grow = true
+    while grow
+        grow = false
+        for (a, b) in keys(x.coef)
+            if (a in comp) ⊻ (b in comp); push!(comp, a, b); grow = true; end
+        end
+    end
+    cs = collect(comp)
+    H = zeros(ComplexF64, length(cs), length(cs))
+    for (i, c) in enumerate(cs); H[i, i] = level_shift(zf, c[1], 0) + level_shift(zf, c[2], 0); end
+    for ((a, b), v) in x.coef
+        i, j = findfirst(==(a), cs), findfirst(==(b), cs)
+        (i === nothing || j === nothing) && continue
+        H[j, i] += v * C3_stretched() / R^3; H[i, j] += conj(v) * C3_stretched() / R^3
+    end
+    E = eigen(Hermitian(H)); k = findfirst(==(start), cs)
+    return cs, [(E.values[n] / 2π, abs2(E.vectors[k, n])) for n in eachindex(E.values) if abs2(E.vectors[k, n]) > 0.01]
+end
+for (lab, st, R) in (("|e0⟩ (input |10⟩, d_min = 50 nm)", (:e, Symbol("0")), 0.05),
+                     ("|e1⟩ (input |11⟩, R = a)", (:e, Symbol("1")), info.a))
+    cs, ev = manifold(st; R)
+    println("\n$lab couples to ", join(string.(first.(cs), last.(cs)), ", "), "; eigenvalues/2π with its weight:")
+    for (E, w) in ev; @printf("   %8.3f MHz   %.3f\n", E, w); end
+end
+
+# ── 2. sweep the closest distance and the pulse length ──
+println("\n| dmin (nm) | τ (µs) | F | φ_c | leakage | mean Γ∫n_e dt |")
+println("|---|---|---|---|---|---|")
+sweep_rows = []
+for dmin in (0.030, 0.040, 0.050, 0.070, 0.100, 0.150), τ in (0.25, 0.5, 1.0)
+    ps, inf = sr88_gate(; levels = RED, dmin, τ, nsave = 101)
+    rs, ts = simulate(L, ps; method = :expm, dt = gate_dt(inf))
+    d = sum(decay_error(ts, inf)) / 4
+    push!(sweep_rows, (; dmin, τ, F = fidelity(rs), φ = conditional_phase(rs), d))
+    @printf("| %.0f | %.2f | %.5f | %.4f | %.1e | %.3f |\n", 1e3dmin, τ, fidelity(rs),
+            conditional_phase(rs), leakage(rs), d)
+end
+fig = Figure(size = (900, 360))
+ax1 = Axis(fig[1, 1]; xlabel = "closest distance d_min (nm)", ylabel = "1 − F (lossless)", yscale = log10)
+ax2 = Axis(fig[1, 2]; xlabel = "closest distance d_min (nm)", ylabel = "1 − F + Γ∫n_e dt (estimate)", yscale = log10)
+for τ in (0.25, 0.5, 1.0)
+    rs = filter(x -> x.τ == τ, sweep_rows)
+    x = [1e3 * s.dmin for s in rs]
+    scatterlines!(ax1, x, [max(1 - s.F, 1e-6) for s in rs]; label = "τ = $τ µs")
+    scatterlines!(ax2, x, [max(1 - s.F + s.d, 1e-6) for s in rs]; label = "τ = $τ µs")
+end
+axislegend(ax1; position = :lt)
+save(img("sweep_dmin.png"), fig)
+
+# ── 3. figures ──
+tmid = info.t0 + info.τ / 2
+save(img("scene_hold.png"), draw_scene(traj, tmid))
+save(img("scene_start.png"), draw_scene(traj, 0.0))
+# zoom on the pulse for populations / phases
+idx = findall(t -> info.t0 - 0.1 <= t <= info.t0 + info.τ + 0.1, traj.t)
+zoom = Trajectory(traj.layer, traj.protocol, traj.t[idx], ntuple(k -> traj.states[k][idx], 4))
+save(img("populations_pulse.png"), plot_populations(zoom))
+save(img("phases.png"), plot_phases(traj))
+save(img("map.png"), plot_map(r))
+save(img("motion_10.png"), plot_motion(traj; input = 3))
+
+# ── 4. animation over the whole gate ──
+animate_scene(traj, img("gate_realistic_classical.mp4"); fps = 30)
+animate_scene(traj, img("gate_realistic_classical.gif"); fps = 10, every = 6)
+println("\nfigures written to ", joinpath(@__DIR__, "img"))

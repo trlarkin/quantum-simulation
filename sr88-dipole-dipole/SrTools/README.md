@@ -45,6 +45,10 @@ writing your own trap, laser and interaction types and running them in classical
 quantum layers, with plots and fidelities. The same material is a Pluto notebook,
 [`docs/extending/extending_srtools_pluto.jl`](docs/extending/extending_srtools_pluto.jl).
 
+[`docs/realistic/realistic_sr88.md`](docs/realistic/realistic_sr88.md) runs the same kind of
+gate with physical ⁸⁸Sr values (³P₂ qubit, ³S₁ lattice, ³D₃ dipole–dipole exchange, µm/µs
+units), including a full 12-level ³P₂ + ³D₃ model and a quantum check of the transport.
+
 ## What to implement for a new piece
 
 | abstract type | required | optional |

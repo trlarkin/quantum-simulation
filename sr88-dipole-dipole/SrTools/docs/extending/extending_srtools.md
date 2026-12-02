@@ -4,6 +4,10 @@ This tutorial shows how to add your own physics to SrTools and run it, unchanged
 classical-position layer and a quantum-position layer, then compare plots and gate
 fidelities side by side.
 
+> The numbers here are dimensionless toy values chosen to make each step easy to see. For
+> the same gate with physical ⁸⁸Sr values (³P₂ qubit, ³S₁ lattice, ³D₃ exchange), see
+> [`../realistic/realistic_sr88.md`](../realistic/realistic_sr88.md).
+
 We build three types from scratch:
 
 | type | role | file section |

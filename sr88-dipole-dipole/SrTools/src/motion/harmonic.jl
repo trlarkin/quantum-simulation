@@ -127,6 +127,26 @@ function represent(layer::_QHLayer, protocol::GateProtocol, int::AbstractInterac
         Vop = DenseOperator(f1.fb ⊗ f2.fb, W12 * Diagonal(Vd) * W12')
         H += embed(B, [1, 2], [_proj(layer, c[1]), _proj(layer, c[2])]) * embed(B, [3, 4], Vop)
     end
+    ab, kept = _atom_basis(layer), Set(levels(layer.internal))
+    for (from, to) in interaction_couplings(int)
+        all(in(kept), (from..., to...)) || continue
+        Jd = vec([coupling_energy(int, from, to, x1, x2) for x1 in f1.xs, x2 in f2.xs])
+        Jop = DenseOperator(f1.fb ⊗ f2.fb, W12 * Diagonal(Jd) * W12')
+        σ1 = transition(ab, _level_index(layer, to[1]), _level_index(layer, from[1]))
+        σ2 = transition(ab, _level_index(layer, to[2]), _level_index(layer, from[2]))
+        term = embed(B, [1, 2], [σ1, σ2]) * embed(B, [3, 4], Jop)
+        H += term + dagger(term)
+    end
+    return H
+end
+
+function represent(layer::_QHLayer, protocol::GateProtocol, ls::LevelShifts, t)
+    B = hilbert_space(layer, protocol)
+    H = 0 * identityoperator(B)
+    for s in 1:protocol.nsites, m in levels(layer.internal)
+        δ = level_shift(ls, m, t)
+        δ == 0 || (H += δ * embed(B, s, _proj(layer, m)))
+    end
     return H
 end
 

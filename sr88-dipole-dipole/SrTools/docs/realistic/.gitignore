@@ -1,0 +1,2 @@
+# the repository root ignores *.png; keep the tutorial figures
+!img/*.png

@@ -26,6 +26,7 @@ function SrTools.draw!(ax, piece::AbstractPiece, ctx::SceneContext)
 end
 
 SrTools.draw!(ax, ::KineticEnergy, ctx::SceneContext) = nothing
+SrTools.draw!(ax, ::LevelShifts, ctx::SceneContext) = nothing
 
 "Trap: potential V_m(x, t) for each level as a curve (sinusoidal for lin-θ-lin), minima marked."
 function SrTools.draw!(ax, trap::AbstractTrap, ctx::SceneContext)
@@ -89,6 +90,20 @@ function SrTools.draw!(ax, int::AbstractInteraction, ctx::SceneContext)
                 color = (:red, p), linewidth = 1 + 3p)
         text!(ax, (R1 + R2) / 2, Y_ARROW + 0.08; text = "V_dd = $(round(V, sigdigits = 3))",
               align = (:center, :bottom), fontsize = 10, color = (:red, max(p, 0.3)))
+    end
+    # off-diagonal (exchange) terms: a purple link between the two atoms, opacity ∝
+    # population of the configurations it connects, labelled with |⟨to|V̂|from⟩|
+    for (from, to) in interaction_couplings(int)
+        p = get(ctx.populations, string(from...), 0.0) + get(ctx.populations, string(to...), 0.0)
+        p > 1e-3 || continue
+        all(haskey(ctx.positions, (s, from[s])) for s in 1:2) || continue
+        R1, R2 = ctx.positions[(1, from[1])], ctx.positions[(2, from[2])]
+        J = abs(coupling_energy(int, from, to, R1, R2))
+        y = Y_ARROW - 0.2
+        lines!(ax, [R1, R2], [y, y]; color = (:purple, min(1.0, p)), linewidth = 1 + 3min(1.0, p),
+               linestyle = :dash)
+        text!(ax, (R1 + R2) / 2, y - 0.03; text = "|J| = $(round(J, sigdigits = 3))",
+              align = (:center, :top), fontsize = 9, color = (:purple, max(min(1.0, p), 0.3)))
     end
 end
 

@@ -25,6 +25,7 @@ include("pieces/trap.jl")
 include("pieces/laser.jl")
 include("pieces/interaction.jl")
 include("pieces/kinetic.jl")
+include("pieces/level_shifts.jl")
 include("pieces/examples/pinned_trap.jl")
 include("pieces/examples/harmonic_lattice_trap.jl")
 include("pieces/examples/entangling_laser.jl")
@@ -44,8 +45,9 @@ include("drawing.jl")
 export AbstractPiece, GateProtocol, pieces, without, only_pieces, has_piece
 export AbstractTrap, potential, minima, trap_levels
 export AbstractLaser, rabi, detuning, wavevector, beam_profile, couplings
-export AbstractInteraction, interaction_energy, interacting_levels
-export KineticEnergy
+export AbstractInteraction, interaction_energy, interacting_levels, interaction_couplings,
+       coupling_energy
+export KineticEnergy, LevelShifts, level_shift
 
 # example pieces (no loss)
 export PinnedTrapLossless, HarmonicLatticeTrapLossless, EntanglingLaserLossless, trap_frequency

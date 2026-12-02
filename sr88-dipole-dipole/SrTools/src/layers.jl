@@ -82,7 +82,8 @@ it only needs `computational_embedding` and `hamiltonian`. `kwargs` (e.g. `relto
   steps Û ≈ ∏ exp(−iĤ(t_mid)δt) with δt ≤ `dt`, all four inputs evolved together.
   `:expm` builds Ĥ once per step instead of once per solver stage, which is much faster
   when building Ĥ is expensive (quantum motion) or when Ĥ has large constant energies;
-  its error is O(δt²‖dĤ/dt‖). States are `Ket`s.
+  its error is O(δt²‖dĤ/dt‖). `dt` can also be a function `t -> δt` (fine steps during
+  a pulse, coarse ones elsewhere). States are `Ket`s.
 - `Lindblad`: `timeevolution.master_dynamic` with `jump_operators`, states are density operators.
 """
 function propagate(layer::Layer{<:InternalModel, <:MotionalRep, Closed}, protocol::GateProtocol;
@@ -118,7 +119,8 @@ function _propagate_expm(layer::Layer, protocol::GateProtocol, dt)
     Ψ = reduce(hcat, [ψ.data for ψ in ψ0])               # columns = the four inputs
     states = ntuple(k -> [ψ0[k]], 4)
     for i in 2:length(ts)
-        n = max(1, ceil(Int, (ts[i] - ts[i-1]) / dt - 1e-9))
+        δt = dt isa Function ? min(dt(ts[i-1]), dt(ts[i])) : dt
+        n = max(1, ceil(Int, (ts[i] - ts[i-1]) / δt - 1e-9))
         δ = (ts[i] - ts[i-1]) / n
         for j in 1:n
             Hm = Matrix(dense(hamiltonian(layer, protocol, ts[i-1] + (j - 0.5) * δ)).data)
