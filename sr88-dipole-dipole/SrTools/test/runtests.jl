@@ -35,7 +35,8 @@ end
     err = try rabi(Bare(), 0.0) catch e e end
     @test err isa SrTools.NotImplemented
     @test occursin("rabi", sprint(showerror, err))
-    lay = Layer(QubitOnly(), QuantumGrid(64, 4.0))
+    struct BareRep <: MotionalRep end
+    lay = Layer(QubitOnly(), BareRep())
     @test_throws SrTools.NotImplemented propagate(lay, toy_protocol())
 end
 
@@ -201,4 +202,29 @@ SrTools.coupling_energy(x::ToyExchange, from, to, R1, R2) = x.C / abs(R2 - R1)^3
     r1, _ = simulate(Layer(QubitOnly(), ClassicalBO()), toy_protocol(); method = :expm, dt = 0.01)
     r2, _ = simulate(Layer(QubitOnly(), ClassicalBO()), toy_protocol(); method = :expm, dt = t -> 0.01)
     @test r1.M ≈ r2.M
+end
+
+@testset "QuantumGrid (position grid, split-operator) agrees with QuantumHarmonic" begin
+    tol = (reltol = 1e-10, abstol = 1e-12)
+    # dipole–dipole phase in tight harmonic wells
+    pins = Dict((1, L0) => 1.0, (1, L1) => 1.02, (2, L0) => 1.98, (2, L1) => 2.0)
+    Mh, ωh, T = 400.0, 5.0, 5.0
+    trap = HarmonicLatticeTrapLossless(mass = Mh, ω = ωh, centers = pins)
+    p = GateProtocol([trap, KineticEnergy(Mh), ToyDD(0.04)]; T, tsave = [0.0, T])
+    rh, _ = simulate(Layer(QubitOnly(), QuantumHarmonic(6)), p; tol...)
+    rg, trg = simulate(Layer(QubitOnly(), QuantumGrid()), p; dt = 0.01)
+    @test conditional_phase(rg) ≈ conditional_phase(rh) atol = 1e-5
+    @test leakage(rg) < 1e-6
+    @test mean_position(trg.layer.motion, trg.layer, p, trg.states[3][end], T, 1, L1) ≈ 1.02 atol = 1e-6
+    # laser with recoil: populations match the Fock-basis result
+    lv = [L0, L1, :e]; M, ω = 1.0, 1.0
+    statics = Dict((s, m) => float(s == 1 ? 0.0 : 10.0) for s in 1:2 for m in lv)
+    trap2 = HarmonicLatticeTrapLossless(mass = M, ω = ω, centers = statics, levels = lv)
+    pk(k) = GateProtocol([trap2, KineticEnergy(M), EntanglingLaserLossless(Ω = 1.0, k = k)]; T = π,
+                         tsave = [0.0, π])
+    exc(lay, k) = (q = pk(k); tr = simulate(lay, q; (lay.motion isa QuantumGrid ? (dt = 0.005,) : tol)...)[2];
+                   SrTools.internal_populations(lay.motion, lay, q, tr.states[2][end], π)["0e"])
+    for k in (0.0, 0.8)
+        @test exc(Layer(InternalLevels(lv), QuantumGrid()), k) ≈ exc(Layer(InternalLevels(lv), QuantumHarmonic(14)), k) atol = 1e-4
+    end
 end

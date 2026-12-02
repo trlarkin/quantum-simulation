@@ -75,13 +75,13 @@ The Hilbert space changes with the representation.
 |---|---|---|
 | `ClassicalBO` | number on a prescribed path $R_m(t)$, one per internal branch | internal only |
 | `QuantumHarmonic(nmax)` | $\hat R = R_0(t) + x_{\rm zpf}(\hat a + \hat a^\dagger)$ | internal ⊗ Fock |
-| `QuantumGrid(N, L)` | $\hat R$ diagonal on a grid, $\hat P$ by FFT | internal ⊗ grid |
+| `QuantumGrid(; dx, pad)` | $\hat R$ diagonal on a grid per atom, $\hat P^2$ by sinc-DVR, split-operator propagation | internal ⊗ grid |
 
 ```julia
 abstract type MotionalRep end
 struct ClassicalBO       <: MotionalRep end
 struct QuantumHarmonic   <: MotionalRep; nmax::Int; end
-struct QuantumGrid       <: MotionalRep; N::Int; L::Float64; end
+struct QuantumGrid       <: MotionalRep; dx; pad; ...; end   # grid set from the trap minima over the gate
 
 atom_position(rep::MotionalRep, site::Int, t) # Real for ClassicalBO, operator otherwise
 # piece code uses atom_position(...) and Julia dispatch handles the rest:

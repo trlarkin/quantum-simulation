@@ -139,13 +139,13 @@ end
 
 _inputs(input) = input === :all ? (1:4) : (input:input)
 
-function SrTools.draw_scene(traj::Trajectory, t::Real; input = :all)
+function SrTools.draw_scene(traj::Trajectory, t::Real; input = :all, xs = nothing)
     ins = _inputs(input)
     fig = Figure(size = length(ins) == 4 ? (1000, 700) : (600, 380))
     for (j, k) in enumerate(ins)
         ax = Axis(fig[fldmod1(j, 2)...]; xlabel = "x", yticksvisible = false,
                   yticklabelsvisible = false)
-        _draw_scene!(ax, traj, t, k)
+        _draw_scene!(ax, traj, t, k; xs)
         if j == 1   # legend for the level colours (trap curves carry the labels)
             try
                 axislegend(ax; position = :rt, labelsize = 9, framevisible = false)

@@ -83,10 +83,11 @@ zorder(::AbstractTrap) = 0
 zorder(::AbstractInteraction) = 10
 
 """
-    draw_scene(traj, t; input = :all) -> Figure
+    draw_scene(traj, t; input = :all, xs = nothing) -> Figure
 
 Snapshot of the system at time `t`: the atoms (drawn by the motional rep) plus every
 piece's own `draw!`. `input = :all` gives a 2×2 grid over |00⟩, |01⟩, |10⟩, |11⟩.
+`xs` fixes the x range (and the points where quantum densities are evaluated).
 Needs a Makie backend loaded.
 """
 function draw_scene end

@@ -7,7 +7,7 @@ How atom positions are treated. The choice decides the Hilbert space:
 |-------------------------|-------------------------------------|--------------------|
 | `ClassicalBO`           | number on a path R_m(t) per branch  | internal only      |
 | `QuantumHarmonic(nmax)` | R̂ = R₀(t) + x_zpf(â + â†)           | internal ⊗ Fock    |
-| `QuantumGrid(N, L)`     | R̂ diagonal on a grid, P̂ by FFT      | internal ⊗ grid    |
+| `QuantumGrid(; dx)`     | R̂ diagonal on a grid, sinc-DVR P̂²   | internal ⊗ grid    |
 
 Every rep implements the observer interface below, which is all that readout, metrics
 and plots ever use. That is what makes plotting independent of the Hamiltonian.

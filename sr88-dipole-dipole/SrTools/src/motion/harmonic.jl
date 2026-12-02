@@ -18,8 +18,7 @@ pieces only ever need scalar `R`. The trap and laser therefore act on the atom's
 wavepacket, which brings in motional excitation, recoil and Franck–Condon overlaps.
 
 Needs a `KineticEnergy` piece (for the mass) and a trap. Valid while the wells move by
-less than about x₀√nmax from R₀ₛ; for large transport use more quanta (or, later,
-`QuantumGrid`).
+less than about x₀√nmax from R₀ₛ; for large transport use `QuantumGrid`.
 """
 struct QuantumHarmonic <: MotionalRep
     nmax::Int

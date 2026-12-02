@@ -4,7 +4,8 @@ This is the tutorial gate (see [`../extending/extending_srtools.md`](../extendin
 rebuilt with physical ⁸⁸Sr numbers instead of dimensionless toy values. Everything is in
 [`sr88_physics.jl`](sr88_physics.jl) (constants and pieces),
 [`run_realistic.jl`](run_realistic.jl) (gate, sweeps, figures, animation) and
-[`transport_quantum.jl`](transport_quantum.jl) (quantum check of the motion).
+[`transport_quantum.jl`](transport_quantum.jl) (one-atom check of the transport) and
+[`run_quantum.jl`](run_quantum.jl) (the whole gate with two-atom quantum motion).
 
 **Short version.**
 
@@ -16,6 +17,11 @@ rebuilt with physical ⁸⁸Sr numbers instead of dimensionless toy values. Ever
   its weight), so F = 0.61. Section 6 explains why.
 - The motion is adiabatic for 40 µs ramps. At V₀ = h × 1 MHz the wavepackets
   (x₀ = 21 nm) overlap at 50 nm, so the default lattice depth is now h × 10 MHz.
+- **With quantum motion (4 levels, `QuantumGrid`), F drops from 0.997 to ≈ 0.90.** The
+  relative distance of the |1⟩₁|0⟩₂ pair is spread over σ_R ≈ 16 nm. Its tail at
+  R ≳ 60 nm sees J ≲ Ω and is not blockaded, and the R-dependent J(R) kicks the packets.
+  So |10⟩ keeps only 65–70 % of its amplitude in the motional ground state. Section 8
+  covers this.
 
 ## 1. Units and constants
 
@@ -221,7 +227,7 @@ the matching `InternalLevels`, as `run_realistic.jl` does.
 
 ## 7. Quantum motion
 
-`QuantumHarmonic` (a Fock basis around each site) cannot represent these moves. Each branch
+`QuantumHarmonic` (a Fock basis around each site) cannot represent these moves (Section 8 uses `QuantumGrid` for the whole gate). Each branch
 moves by (a − d_min)/2 ≈ 150 nm, which is 7 to 13 x₀. A large Fock basis spans the
 neighbouring wells and produces spurious low-energy states; we hit this first. So
 [`transport_quantum.jl`](transport_quantum.jl) propagates each atom on a 1 nm position grid
@@ -253,15 +259,107 @@ a number:
   collisions between ³P₂ atoms, which are lossy, would then matter, and SrTools does not
   model them. This is why the default depth is h × 10 MHz.
 - Because of the 1/R³ tail, the average coupling is several times J(⟨R⟩). The classical
-  layer uses J(⟨R⟩), so it underestimates the spread of blockade shifts. A two-atom quantum
-  layer able to hold these displacements (a moving-frame harmonic basis, or the `QuantumGrid`
-  stub with split-operator steps) is the next piece of SrTools to write.
+  layer uses J(⟨R⟩), so it underestimates the spread of blockade shifts. Section 8 runs
+  the whole gate with two-atom quantum motion.
 
-## 8. Reproduce
+## 8. The whole gate with quantum motion: `QuantumGrid`
+
+`QuantumHarmonic` cannot hold 150 nm moves, so SrTools now has a working `QuantumGrid`:
+
+- **Grid.** Each atom has its own position grid covering every well its levels visit during
+  the gate, plus 8 x₀ of padding. The spacing is dx = x₀/3 by default.
+- **Kinetic energy.** P̂²/2M uses the sinc-DVR matrix.
+- **Propagation.** A Strang split-operator step: kinetic, then traps and level shifts,
+  lasers, the interaction, and back. It uses only the pieces' scalar interface functions,
+  so every piece above works unchanged:
+
+```julia
+quantum = Layer(InternalLevels([Symbol("0"), Symbol("1"), :e, :f]), QuantumGrid(; rmin = 0.010))
+r, traj = simulate(quantum, p; dt = gate_dt(info; fine = 0.002, coarse = 0.025))
+```
+
+`rmin` caps the 1/R³ exchange where the two packets touch. Contact physics is not modelled
+there, and the probability of being there is ≈ 10⁻³.
+
+Checks: on the toy model it reproduces `QuantumHarmonic` (the conditional phase to 10⁻⁵, the
+recoil-limited laser transfer to 10⁻⁴; see the tests).
+
+The realistic grid is 127 × 127 points with 4 × 4 internal levels. The gate takes 10 min.
+
+| layer | F (lossless) | φ_c (rad) | leakage | kept per input (00, 01, 10, 11) |
+|---|---|---|---|---|
+| classical | 0.99689 | 3.3141 | 1.6e-03 | 0.9988, 0.9994, 0.9967, 0.9987 |
+| quantum (`QuantumGrid`) | 0.89556 | 3.8209 | 7.9e-02 | 0.9986, 0.9992, 0.6867, 0.9983 |
+
+Only |10⟩ (the close pair) suffers. At the end:
+
+- its internal state is 87 % |10⟩, 6 % |e0⟩ and 6 % |1f⟩, so 12 % is stuck in ³D₃;
+- only 69 % is |10⟩ with both atoms in their motional ground states, so the rest of the
+  |10⟩ population is motionally excited.
+
+Convergence, from a pulse-only run at the hold (`θ` fixed at θ_max):
+
+| dt (µs) | points per x₀ | rmin (nm) | F | \|10⟩ kept |
+|---|---|---|---|---|
+| 0.002 | 3 | 10 | 0.9162 | 0.6985 |
+| 0.001 | 3 | 10 | 0.9160 | 0.6980 |
+| 0.0005 | 3 | 10 | 0.9160 | 0.6979 |
+| 0.0005 | 3 | 20 | 0.9153 | 0.6944 |
+| 0.001 | 5 | 10 | 0.9022 | 0.6495 |
+
+(The classical layer gives F = 0.998 for the same pulse-only run.) The result has converged
+in dt and does not depend on rmin. Refining the grid lowers F by about 0.015, so read the
+quantum result as F ≈ 0.90 ± 0.02. Even at the coarsest settings it is well below the
+classical 0.997.
+
+Where the excitation sits, for input |10⟩ after the pulse (finer grid), as a function of the
+pair distance R:
+
+| R (nm) | P(R) before the pulse | fraction left in \|e0⟩ + \|1f⟩ |
+|---|---|---|
+| 10–20 | 0.027 | 0.016 |
+| 20–30 | 0.073 | 0.029 |
+| 30–40 | 0.143 | 0.036 |
+| 40–50 | 0.263 | 0.052 |
+| 50–60 | 0.211 | 0.132 |
+| 60–70 | 0.152 | 0.587 |
+| 70–80 | 0.091 | 0.757 |
+| 80–90 | 0.023 | 0.355 |
+
+The close part of the pair is blockaded. Beyond about 65 nm, |J| = C₃/(√15 R³) drops below
+2π × 4 MHz, which is the peak Ω, and the laser excites |e0⟩. The dressed states feel a force
+−∂J/∂R, which pushes the excited part outward and leaves the motion excited. The classical
+layer, with every atom sitting at exactly R = 50 nm, cannot see either effect. Ways to
+recover the fidelity:
+
+- tighter wells (σ_R ∝ V₀^(−1/4));
+- a closer d_min with a slower pulse;
+- a pulse shape that is robust to the spread of J.
+
+![populations during the pulse, classical (solid) and quantum (dashed)](img/populations_pulse_cq.png)
+
+The dashed black "leakage" line of the quantum layer sits at 1 during the zoom because
+leakage is measured against the motional ground states at the *start* of the gate, and the
+packets are 150 nm away at the hold. It returns to near 0 at the end.
+
+![quantum scene at the hold](img/scene_hold_quantum.png)
+
+![x–t picture of input |10⟩, quantum](img/motion_10_quantum.png)
+
+![phases, classical vs quantum](img/phases_cq.png)
+
+The whole gate with quantum motion (4 levels):
+
+![realistic gate, quantum](img/gate_realistic_quantum.gif)
+
+Full frame rate: [gate_realistic_quantum.mp4](img/gate_realistic_quantum.mp4).
+
+## 9. Reproduce
 
 ```
 julia --project=<env> docs/realistic/run_realistic.jl        # ≈ 4 min (FULL=false skips the 12-level run)
 julia --project=<env> docs/realistic/transport_quantum.jl    # ≈ 3 min
+julia --project=<env> docs/realistic/run_quantum.jl          # ≈ 12 min (two-atom quantum gate)
 ```
 
 ## References
