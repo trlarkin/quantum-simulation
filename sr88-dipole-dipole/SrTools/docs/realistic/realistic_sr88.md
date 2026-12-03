@@ -354,12 +354,83 @@ The whole gate with quantum motion (4 levels):
 
 Full frame rate: [gate_realistic_quantum.mp4](img/gate_realistic_quantum.mp4).
 
-## 9. Reproduce
+## 9. Companion view: Bloch spheres, level diagrams and gate phases
+
+`animate_gate(traj, ref, file)` / `draw_gate(traj, ref, t)` (new, generic: any layer, any
+Hamiltonian) draw one column per computational input:
+
+1. **Scene** (as in `draw_scene`).
+2. **Bloch sphere of the driven two-level system** {|k⟩, |b_k⟩}. |b_k⟩ =
+   (1 − |k⟩⟨k|)Ĥ_laser|k⟩, normalised, is the state the laser couples |k⟩ to. It is taken at
+   the time of the largest coupling, so for example |b₁₁⟩ = (|e1⟩ + e^{ikΔx}|1e⟩)/√2. The
+   vector comes from the internal density matrix ρ_int = Tr_motion|ψ⟩⟨ψ|
+   (`internal_density`), so for a quantum layer |r| < 1 shows coherence lost to the motion.
+   The trail is the path so far.
+3. **Level diagram** in the rotating frame at that moment. |k⟩ is at 0, together with the
+   laser. On the right are the levels that |b_k⟩ spreads over once the laser-free Ĥ₀ (traps,
+   Zeeman shifts, exchange) is diagonalised. Each is labelled with its main configuration,
+   its detuning Δ, and its weight w, so that level is driven with Rabi frequency √w Ω. Ω is
+   the effective Rabi frequency 2‖(1 − |k⟩⟨k|)Ĥ_laser|k⟩‖. Everything comes from
+   `two_level_view` and is evaluated with the atoms at the trap minima. That is exact for the
+   classical layer and the well-centre value for the quantum one.
+4. **Gate phases.** φ_k(t) = arg⟨ψ_ref,k(t)|ψ_k(t)⟩, where ψ_ref is the same gate with every
+   laser and interaction removed (`reference_trajectory`). This divides out the trap,
+   Zeeman and motional phases, leaving what the laser and interaction write on each input,
+   plus the running φ_c(t) = φ₀₀ − φ₀₁ − φ₁₀ + φ₁₁. The x axis runs over the saved times, so
+   the 0.5 µs pulse is stretched.
+
+At the pulse peak (both layers; `run_gate_views.jl` prints this):
+
+| input | Ω/2π | levels the laser sees (Δ/2π, weight) | two-level reading |
+|---|---|---|---|
+| \|00⟩ | 1.46 MHz | \|f0⟩/\|0f⟩ at +4.67 MHz (w = 1) | σ⁺ on \|0⟩ → \|f⟩ with CG 1/√15, detuned by (2/3)μ_B B: a small light shift |
+| \|01⟩ | 4.13 MHz | \|0e⟩ at 0 (0.94), \|f1⟩ at +4.67 MHz (0.06) | resonant 2π: phase π |
+| \|10⟩ | 4.13 MHz | \|e0⟩–\|1f⟩ split by the exchange: −6.86 MHz (0.38), +11.5 MHz (0.62) | blockade: both dressed levels detuned by more than Ω |
+| \|11⟩ | 5.66 MHz = √2 × 4 | \|e1⟩ ± \|1e⟩ at ±0.097 MHz (0.86 / 0.14) | √2-enhanced 2π, almost unblockaded (J(a) ≪ Ω) |
+
+The 0.86/0.14 split for |11⟩ is the recoil phase e^{ikΔx} between the two atoms (kΔx = 0.76
+rad). It puts 14 % of the bright state on the antisymmetric pair state.
+
+Final gate phases (rad) and amplitudes |⟨ψ_ref|ψ⟩|:
+
+| layer | φ₀₀ | φ₀₁ | φ₁₀ | φ₁₁ | φ_c | \|amp\| (00, 01, 10, 11) |
+|---|---|---|---|---|---|---|
+| classical | 0.145 | −3.071 | −0.130 | −0.033 | −2.969 | 0.9994, 0.9997, 0.9983, 0.9994 |
+| quantum (`QuantumGrid`) | 0.145 | −3.072 | −0.633 | −0.034 | −2.467 | 0.9994, 0.9996, 0.8274, 0.9992 |
+
+The two layers agree on every input except |10⟩. There the quantum layer picks up an extra
+−0.5 rad and loses 17 % of the amplitude, which is the position-spread blockade of §8. Its
+Bloch vector shrinks to |r| = 0.83 during the pulse.
+
+Classical, at the pulse peak:
+
+![gate view classical](img/gate_view_classical.png)
+
+Quantum, at the pulse peak:
+
+![gate view quantum](img/gate_view_quantum_grid.png)
+
+Animations over the whole gate:
+
+![gate view classical animation](img/gate_view_classical.gif)
+
+![gate view quantum animation](img/gate_view_quantum_grid.gif)
+
+Full frame rate: [classical](img/gate_view_classical.mp4), [quantum](img/gate_view_quantum_grid.mp4).
+
+```julia
+r, traj = simulate(layer, p; kw...)
+gp = gate_phases(traj, reference_trajectory(layer, p; kw...))   # or pass the reference itself
+animate_gate(traj, gp, "gate_view.mp4"; energy_scale = 1/2π, energy_unit = "MHz")
+```
+
+## 10. Reproduce
 
 ```
 julia --project=<env> docs/realistic/run_realistic.jl        # ≈ 4 min (FULL=false skips the 12-level run)
 julia --project=<env> docs/realistic/transport_quantum.jl    # ≈ 3 min
 julia --project=<env> docs/realistic/run_quantum.jl          # ≈ 12 min (two-atom quantum gate)
+julia --project=<env> docs/realistic/run_gate_views.jl       # ≈ 30 min (companion views, both layers)
 ```
 
 ## References

@@ -288,4 +288,147 @@ function SrTools.plot_map(r::GateResult)
     return fig
 end
 
+# ---------------------------------------------------------------- gate companion
+
+"Everything `draw_gate` needs that does not change from frame to frame."
+function _gate_data(traj, ref)
+    gp = ref isa Trajectory ? SrTools.gate_phases(traj, ref) : ref   # or precomputed gate_phases
+    layer, p = traj.layer, traj.protocol
+    bright = Vector{Any}(nothing, 4); tb = zeros(4)
+    for k in 1:4
+        best = 0.0
+        for (i, t) in enumerate(traj.t)
+            v = SrTools.two_level_view(layer, p, k, t)
+            if v.Ω > best
+                best = v.Ω; bright[k] = v.bright; tb[k] = t
+            end
+        end
+    end
+    bl = [bright[k] === nothing ? fill((0.0, 0.0, 1.0), length(traj.t)) :
+          [SrTools.bloch_vector(traj, k, i, bright[k]) for i in eachindex(traj.t)] for k in 1:4]
+    Ωmax = maximum(SrTools.two_level_view(layer, p, k, tb[k]).Ω for k in 1:4)
+    return (; gp, bright, bl, Ωmax)
+end
+
+function _bright_label(view, b)
+    b === nothing && return "—"
+    i = sortperm(abs2.(b); rev = true)
+    parts = ["$(round(abs(b[j]), digits = 2))|$(view.labels[j])⟩" for j in i[1:min(2, count(x -> abs2(x) > 0.01, b))]]
+    return join(parts, " + ")
+end
+
+function _bloch!(ax, bl, i, lab_top, lab_bot)
+    θs = range(0, 2π, length = 73)
+    for (a, b) in ((cos.(θs), sin.(θs)), )
+        lines!(ax, a, b, zeros(length(θs)); color = (:gray, 0.4))
+        lines!(ax, a, zeros(length(θs)), b; color = (:gray, 0.4))
+        lines!(ax, zeros(length(θs)), a, b; color = (:gray, 0.25))
+    end
+    for (u, v, w) in (([-1, 1], [0, 0], [0, 0]), ([0, 0], [-1, 1], [0, 0]), ([0, 0], [0, 0], [-1, 1]))
+        lines!(ax, u, v, w; color = (:gray, 0.4), linestyle = :dash)
+    end
+    tr = bl[1:i]
+    lines!(ax, first.(tr), getindex.(tr, 2), last.(tr); color = (:purple, 0.6), linewidth = 2)
+    x, y, z = bl[i]
+    lines!(ax, [0, x], [0, y], [0, z]; color = :black, linewidth = 3)
+    scatter!(ax, [x], [y], [z]; color = :black, markersize = 10)
+    text!(ax, 0, 0, 1.25; text = lab_top, align = (:center, :bottom), fontsize = 11)
+    text!(ax, 0, 0, -1.3; text = lab_bot, align = (:center, :top), fontsize = 10)
+    limits!(ax, -1.2, 1.2, -1.2, 1.2, -1.4, 1.4)
+    hidedecorations!(ax); hidespines!(ax)
+    return sqrt(x^2 + y^2 + z^2)
+end
+
+function _levels!(ax, view, Ωmax, es, unit)
+    lab = isempty(unit) ? "" : " $unit"
+    f(x) = round(x, sigdigits = 3)
+    # everything in display units (energy × es); |k⟩ on the left at 0, laser on the right at 0
+    lv = [(; Δ = l.Δ * es, l.w, l.main) for l in view.levels if l.w > 0.01]
+    span = max(maximum((abs(l.Δ) for l in lv); init = 0.0), Ωmax * es) * 1.3
+    # merge levels closer than 3 % of the span (e.g. symmetric / antisymmetric pairs)
+    merged = NamedTuple[]
+    for l in sort(lv; by = l -> l.Δ)
+        if !isempty(merged) && abs(l.Δ - merged[end].Δ) < 0.03span
+            m = merged[end]
+            merged[end] = (; Δ = (m.Δ * m.w + l.Δ * l.w) / (m.w + l.w), w = m.w + l.w,
+                             main = m.w >= l.w ? m.main : l.main, n = m.n + 1)
+        else
+            push!(merged, (; l..., n = 1))
+        end
+    end
+    lines!(ax, [0.05, 0.4], [0.0, 0.0]; color = :black, linewidth = 3)
+    text!(ax, 0.05, 0.0; text = "|$(view.k_label)⟩", align = (:left, :bottom), fontsize = 11)
+    lines!(ax, [0.45, 1.0], [0.0, 0.0]; color = (:purple, 0.35), linestyle = :dash)
+    text!(ax, 0.98, 0.0; text = "laser", align = (:right, :top), fontsize = 9, color = :purple)
+    for l in merged
+        lines!(ax, [0.55, 0.95], [l.Δ, l.Δ]; color = (:darkorange, 0.3 + 0.7min(l.w, 1)), linewidth = 1 + 5l.w)
+        txt = "|$(l.main)⟩$(l.n > 1 ? " (+$(l.n - 1))" : "")  Δ=$(f(l.Δ))$lab  w=$(round(l.w, digits = 2))"
+        text!(ax, 0.55, l.Δ; text = txt, align = (:left, :bottom), fontsize = 8, color = :darkorange)
+    end
+    view.Ω > 0 && arrows!(ax, [0.4], [0.0], [0.15], [0.0]; color = :purple, linewidth = 1 + 3view.Ω / Ωmax)
+    text!(ax, 0.05, -0.92span; text = "Ω = $(f(view.Ω * es))$lab", align = (:left, :bottom), fontsize = 10,
+          color = :purple)
+    xlims!(ax, 0, 1); ylims!(ax, -span, span)
+    ax.ylabel = "E − E_k" * (isempty(unit) ? "" : " ($unit)")
+    hidexdecorations!(ax)
+end
+
+function _gate_frame!(fig, traj, data, i; es, unit, xs)
+    t = traj.t[i]; gp = data.gp
+    for k in 1:4
+        ax = Axis(fig[1, k]; yticksvisible = false, yticklabelsvisible = false, xlabel = "x")
+        _draw_scene!(ax, traj, t, k; xs)
+        axb = Axis3(fig[2, k]; aspect = :data, azimuth = 0.3π, elevation = 0.12π, protrusions = 0)
+        b = data.bright[k]
+        v = SrTools.two_level_view(traj.layer, traj.protocol, k, t; bright = b)
+        r = _bloch!(axb, data.bl[k], i, "|$(COMPUTATIONAL_INPUTS[k])⟩", _bright_label(v, b))
+        φ = gp.φ[k, i]
+        axb.title = "φ = $(round(mod(φ + π, 2π) - π, digits = 2))  |r| = $(round(r, digits = 3))"
+        axl = Axis(fig[3, k])
+        _levels!(axl, merge(v, (; k_label = COMPUTATIONAL_INPUTS[k])), data.Ωmax, es, unit)
+    end
+    axp = Axis(fig[4, 1:4]; xlabel = "saved time (pulse stretched): t = $(round(t, sigdigits = 4))",
+               ylabel = "phase (rad)")
+    idx = eachindex(traj.t)
+    for k in 1:4
+        lines!(axp, idx, gp.φ[k, :]; color = (_color(k), 0.25))
+        lines!(axp, idx[1:i], gp.φ[k, 1:i]; color = _color(k), label = "φ_$(COMPUTATIONAL_INPUTS[k])")
+    end
+    lines!(axp, idx[1:i], gp.φc[1:i]; color = :black, linewidth = 3, label = "φ_c")
+    hlines!(axp, [-π, π]; color = :gray, linestyle = :dash)
+    vlines!(axp, [i]; color = :gray)
+    nt = length(traj.t)
+    ticks = round.(Int, range(1, nt, length = 7))
+    axp.xticks = (ticks, [string(round(traj.t[j], sigdigits = 4)) for j in ticks])
+    axislegend(axp; position = :lt, nbanks = 5, labelsize = 10, framevisible = false)
+    lo, hi = extrema(vcat(vec(gp.φ), gp.φc, [-π, π]))
+    ylims!(axp, lo - 0.5, hi + 0.5)
+    Label(fig[0, 1:4], "layer: $(traj.layer.name)   (Bloch: |k⟩ ↔ laser-coupled state;  levels: dressed by traps, shifts and interactions)";
+          fontsize = 14, font = :bold)
+    rowsize!(fig.layout, 1, Relative(0.22)); rowsize!(fig.layout, 2, Relative(0.26))
+    rowsize!(fig.layout, 3, Relative(0.26))
+    return fig
+end
+
+function SrTools.draw_gate(traj::Trajectory, ref, t::Real; energy_scale = 1.0,
+                           energy_unit = "", xs = nothing, data = nothing)
+    data === nothing && (data = _gate_data(traj, ref))
+    i = argmin(abs.(traj.t .- t))
+    xs === nothing && (xs = scene_context(traj, traj.t[1]).xs)
+    fig = Figure(size = (1600, 1250))
+    return _gate_frame!(fig, traj, data, i; es = energy_scale, unit = energy_unit, xs)
+end
+
+function SrTools.animate_gate(traj::Trajectory, ref, filename::AbstractString; fps = 20,
+                              every::Int = 1, energy_scale = 1.0, energy_unit = "", xs = nothing)
+    data = _gate_data(traj, ref)
+    xs === nothing && (xs = scene_context(traj, traj.t[1]).xs)
+    fig = Figure(size = (1600, 1250))
+    record(fig, filename, 1:every:length(traj.t); framerate = fps) do i
+        empty!(fig)
+        _gate_frame!(fig, traj, data, i; es = energy_scale, unit = energy_unit, xs)
+    end
+    return filename
+end
+
 end # module

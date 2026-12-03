@@ -40,6 +40,7 @@ include("motion/grid.jl")
 include("metrics.jl")
 include("compare.jl")
 include("drawing.jl")
+include("gateview.jl")
 
 # protocol and pieces
 export AbstractPiece, GateProtocol, pieces, without, only_pieces, has_piece
@@ -69,5 +70,7 @@ export compare, sweep
 # drawing and plotting (implemented in the Makie extension)
 export SceneContext, scene_context, draw!, zorder, draw_scene, animate_scene
 export plot_populations, plot_phases, plot_motion, plot_map
+export internal_density, reference_trajectory, gate_phases, two_level_view, bloch_vector,
+       animate_gate, draw_gate
 
 end # module SrTools

@@ -228,3 +228,24 @@ end
         @test exc(Layer(InternalLevels(lv), QuantumGrid()), k) ≈ exc(Layer(InternalLevels(lv), QuantumHarmonic(14)), k) atol = 1e-4
     end
 end
+
+@testset "gate views: phases against a reference, two-level picture, Bloch vector" begin
+    lv = [L0, L1, :e]
+    p = GateProtocol([PinnedTrapLossless([0.0, 5.0]; levels = lv), EntanglingLaserLossless(Ω = 1.0)];
+                     T = 2π, tsave = range(0, 2π, length = 41))
+    L = Layer(InternalLevels(lv), ClassicalBO())
+    _, tr = simulate(L, p; reltol = 1e-10, abstol = 1e-12)
+    ref = reference_trajectory(L, p; reltol = 1e-10, abstol = 1e-12)
+    gp = gate_phases(tr, ref)
+    @test abs(mod(gp.φ[2, end], 2π) - π) < 1e-6          # 2π pulse on |1⟩: phase π
+    @test abs(mod(gp.φ[1, end] + π, 2π) - π) < 1e-6      # |00⟩ untouched
+    @test abs(mod(gp.φc[end] + π, 2π) - π) < 1e-6         # no interaction: no conditional phase
+    v = two_level_view(L, p, 2, 1.0)
+    @test v.Ω ≈ 1.0
+    @test v.labels[argmax(abs2.(v.bright))] == "0e"
+    @test only(v.levels).Δ ≈ 0 atol = 1e-12
+    v4 = two_level_view(L, p, 4, 1.0)
+    @test v4.Ω ≈ sqrt(2)                                 # |11⟩ → (|e1⟩ + |1e⟩)/√2
+    x, y, z = bloch_vector(tr, 2, 21, v.bright)           # half way: |0e⟩, south pole
+    @test z ≈ -1 atol = 1e-6
+end
