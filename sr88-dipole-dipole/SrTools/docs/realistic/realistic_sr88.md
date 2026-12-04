@@ -16,9 +16,9 @@ with a phase i, so a free pair gets i · i = −1. The close |g₁⟩₁|g₀⟩
 blockaded by the exchange |e₁g₀⟩ ↔ |g₁e₀⟩ (coefficient −2/3) and stays put, so it gets ≈ +1.
 That is a CZ: φ_c = π.
 
-> **Numbers are being recomputed for π light.** Sections 4–9 still show some numbers and
-> figures from the earlier σ⁺ scheme (|g₁⟩ → |t⟩, blockade |tg₀⟩ ↔ |g₁f⟩); each one is
-> marked *(σ⁺, old)* until it is replaced.
+> **Being updated.** Sections 4–6 are for the π-light box pulse. Sections 7–9 (quantum
+> motion, companion views) are being re-run; numbers still from the earlier σ⁺ scheme
+> (|g₁⟩ → |t⟩, blockade |tg₀⟩ ↔ |g₁f⟩) are marked *(σ⁺, old)* until they are replaced.
 
 - π light travels perpendicular to the atom axis, so it gives no recoil along it, and every
   ³P₂ m goes to ³D₃ with the same m. The two qubit lines have the same strength.
@@ -210,17 +210,21 @@ of φ_b: F = 0.99963, φ_c = 3.1825 (4 levels); 0.99747, 3.1992 (12 levels).
 
 | model | F (lossless) | φ_c (rad) | leakage | Γ∫n_e dt per input (00, 01, 10, 11) |
 |---|---|---|---|---|
-| *(σ⁺, old)* classical, 4 levels | 0.99689 | 3.3141 | 1.6e-03 | 0.002, 0.051, 0.006, 0.100 |
-| *(σ⁺, old)* classical, all 12 levels | 0.60787 | 0.0918 | 1.7e-02 | 0.002, 0.051, 0.059, 0.100 |
+| classical, 4 levels {g₀, g₁, e₀, e₁} | 0.98399 | 3.6476 | 3.3e-03 | 0.116, 0.116, 0.002, 0.116 |
+| classical, all 12 levels | 0.98492 | 3.6666 | 1.4e-03 | 0.116, 0.116, 0.002, 0.116 |
+| *(σ⁺, old, for reference)* classical, 4 levels | 0.99689 | 3.3141 | 1.6e-03 | 0.002, 0.051, 0.006, 0.100 |
+| *(σ⁺, old, for reference)* classical, all 12 levels | 0.60787 | 0.0918 | 1.7e-02 | 0.002, 0.051, 0.059, 0.100 |
 
 Γ∫n_e dt is the expected number of photons scattered from ³D₃ during the pulse, an estimate
-of the spontaneous-emission error that the lossless model leaves out. Since |t⟩ decays only
-to |g₁⟩ this is not leakage, but the photon still dephases the qubit.
+of the spontaneous-emission error that the lossless model leaves out. With the box pulse
+every free atom spends a third of the cycle on average in ³D₃, so the three free inputs
+cost ≈ 0.058 per atom (0.116 per input); only the blockaded |10⟩ is cheap. |e₁⟩ and |e₀⟩
+decay back into ³P₂ (mostly to their own m), so this is mainly dephasing, not leakage.
 
 ![scene at the hold](img/scene_hold.png)
 
-The populations during the pulse (4-level model) show |01⟩ doing a full 2π, |11⟩ going
-through |tg₁⟩ + |g₁t⟩, and |10⟩ staying blockaded:
+The populations during the pulse (4-level model) show each free atom going out to ³D₃ and
+back once (|00⟩, |01⟩, |11⟩) and |10⟩ staying blockaded:
 
 ![populations during the pulse](img/populations_pulse.png)
 
@@ -235,65 +239,61 @@ so it plays in slow motion there.
 
 Full frame rate: [gate_realistic_classical.mp4](img/gate_realistic_classical.mp4).
 
-## 5. How close is close enough? (4 levels) *(σ⁺, old)*
+## 5. How close is close enough? (4 levels)
 
-| d_min (nm) | τ (µs) | F (lossless) | φ_c | leakage | mean Γ∫n_e dt |
-|---|---|---|---|---|---|
-| 30 | 0.25 | 0.92680 | 3.7548 | 5.5e-02 | 0.023 |
-| 30 | 0.50 | 0.98398 | 3.6950 | 8.1e-04 | 0.038 |
-| 30 | 1.00 | 0.98597 | 3.6477 | 1.3e-03 | 0.076 |
-| 40 | 0.25 | 0.92151 | 3.3620 | 7.6e-02 | 0.025 |
-| 40 | 0.50 | 0.99622 | 3.3807 | 9.3e-04 | 0.039 |
-| 40 | 1.00 | 0.99649 | 3.3516 | 1.3e-03 | 0.076 |
-| 50 | 0.25 | 0.86504 | 3.2313 | 1.3e-01 | 0.031 |
-| 50 | 0.50 | 0.99689 | 3.3141 | 1.6e-03 | 0.040 |
-| 50 | 1.00 | 0.99787 | 3.2702 | 1.3e-03 | 0.076 |
-| 70 | 0.25 | 0.51504 | 5.8591 | 2.5e-01 | 0.039 |
-| 70 | 0.50 | 0.87317 | 4.3779 | 5.5e-02 | 0.054 |
-| 70 | 1.00 | 0.97184 | 3.8168 | 5.7e-03 | 0.083 |
-| 100 | 0.25 | 0.55519 | 0.0104 | 7.8e-02 | 0.031 |
-| 100 | 0.50 | 0.62655 | 6.0113 | 4.2e-02 | 0.056 |
-| 100 | 1.00 | 0.69446 | 5.7518 | 1.5e-02 | 0.104 |
-| 150 | 0.25 | 0.56576 | 0.0121 | 6.1e-02 | 0.030 |
-| 150 | 0.50 | 0.60338 | 6.2497 | 5.5e-03 | 0.052 |
-| 150 | 1.00 | 0.61685 | 6.1918 | 2.3e-03 | 0.102 |
+Box pulse, Δ = Ω₀/√3, τ = π√3/Ω₀, B = 0 (`run_realistic.jl` §2). φ₁₀ is the phase of the
+blockaded input; ideally 0.
+
+| d_min (nm) | Ω₀/2π (MHz) | τ (µs) | F (lossless) | φ_c | φ₁₀ | leakage | mean Γ∫n_e dt |
+|---|---|---|---|---|---|---|---|
+| 30 | 1 | 0.866 | 0.96783 | 3.9461 | −0.585 | 2.4e-04 | 0.174 |
+| 30 | 2 | 0.433 | 0.97386 | 3.8656 | −0.611 | 2.2e-04 | 0.087 |
+| 30 | 4 | 0.217 | 0.97360 | 3.8631 | −0.661 | 6.7e-04 | 0.044 |
+| 40 | 1 | 0.866 | 0.98438 | 3.6953 | −0.335 | 4.0e-04 | 0.174 |
+| 40 | 2 | 0.433 | 0.98709 | 3.6499 | −0.395 | 6.0e-05 | 0.087 |
+| 40 | 4 | 0.217 | 0.98138 | 3.7113 | −0.510 | 2.5e-03 | 0.044 |
+| 50 | 1 | 0.866 | 0.98678 | 3.6361 | −0.277 | 1.1e-03 | 0.174 |
+| **50** | **2** | **0.433** | **0.98399** | **3.6476** | **−0.393** | **3.3e-03** | **0.088** |
+| 50 | 4 | 0.217 | 0.96920 | 3.8254 | −0.624 | 7.8e-03 | 0.044 |
+| 70 | 1 | 0.866 | 0.98090 | 3.7494 | −0.391 | 7.9e-04 | 0.175 |
+| 70 | 2 | 0.433 | 0.95264 | 3.9231 | −0.670 | 1.8e-02 | 0.090 |
+| 70 | 4 | 0.217 | 0.91485 | 4.4024 | −1.201 | 8.9e-03 | 0.048 |
+| 100 | 1 | 0.866 | 0.91707 | 4.2131 | −0.858 | 2.8e-02 | 0.185 |
+| 100 | 2 | 0.433 | 0.83709 | 4.6943 | −1.442 | 5.3e-02 | 0.101 |
+| 100 | 4 | 0.217 | 0.78859 | 5.2500 | −2.050 | 1.1e-02 | 0.055 |
+| 150 | 1 | 0.866 | 0.78776 | 5.2207 | −1.872 | 1.8e-02 | 0.214 |
+| 150 | 2 | 0.433 | 0.71452 | 5.6911 | −2.442 | 3.0e-03 | 0.113 |
+| 150 | 4 | 0.217 | 0.65918 | 5.9834 | −2.785 | 8.4e-04 | 0.058 |
 
 ![sweep](img/sweep_dmin.png)
 
-- The blockade needs d_min ≲ 50 nm, which is your "very close" (J ∝ 1/R³ with the weak
-  1/√15 Clebsch–Gordan factor of |g₀⟩ → |f⟩).
-- A short pulse (0.25 µs) fails because Ω becomes comparable to J. A long pulse pays in
-  Γ∫n_e dt, which is about 0.15 × τ/µs per excited atom.
-- φ_c is about 0.17 rad off π at the optimum, which tuning the pulse could recover.
+- With the stronger π coupling (2/3 instead of 1/√15) the blockade holds out to ≈ 70 nm.
+- The fidelity is limited by φ_c − π ≈ 0.5 rad everywhere, not by leakage. Going closer
+  does not help: the blockade light shift shrinks as 1/R³, but the magnetic Ising phase
+  of the |g₁g₀⟩ pair during the transport grows as 1/R³ (at 30 nm it dominates).
+- Ways to recover it: an echo or a transport that cancels the magnetic phase (without it,
+  F = 0.991 at the default), or a small extra single-atom phase on |10⟩ by a second pulse.
+  The resonant sin² pulse at B = −10 G cancels it with the light shift of |g₀⟩ instead
+  (F = 0.9996, §4).
 
-## 6. The 12-level model *(σ⁺, old: π light removes the near-dark state)*
+## 6. The 12-level model
 
-The pulse drives |10⟩ → |tg₀⟩. In the full manifolds, the exchange couples |tg₀⟩ to
-|g₁f⟩, |e₁a⟩, |cu⟩, |vb⟩, |ae₁⟩, |uc⟩, |bv⟩, |g₀t⟩ and |fg₁⟩: all states with M = 1 and one
-³D₃ excitation. Diagonalising this block at R = 50 nm and B = 5 G (`run_realistic.jl`, §1b)
-gives the following (eigenvalue/2π and weight of |tg₀⟩):
+With π light the |10⟩ excitation sits in a well-behaved manifold. The exchange couples
+|e₁g₀⟩ to |g₁e₀⟩, |g₀e₁⟩, |e₀g₁⟩ and the six M = 0 states with one ³D₃ excitation on m = 0, ±1
+(|ub⟩, |fc⟩, |va⟩, …). Diagonalised at R = 50 nm, B = 0 (`run_realistic.jl` §1b),
+eigenvalue/2π and weight of |e₁g₀⟩:
 
-| E/2π (MHz) | −24.4 | −18.0 | **−0.005** | **0.30** | 23.9 | 30.2 |
-|---|---|---|---|---|---|---|
-| weight of \|tg₀⟩ | 0.027 | 0.030 | **0.447** | **0.442** | 0.020 | 0.020 |
+| E/2π (MHz) | −39.8 | −29.3 | −19.8 | −18.0 | +18.0 | +19.8 | +29.3 | +39.8 |
+|---|---|---|---|---|---|---|---|---|
+| weight of \|e₁g₀⟩ | 0.039 | 0.091 | 0.211 | 0.153 | 0.153 | 0.211 | 0.091 | 0.039 |
 
-89 % of |tg₀⟩ sits within 0.3 MHz of zero, far below Ω = 2π × 4 MHz, so the laser drives
-it almost as if there were no interaction. The direct coupling |tg₀⟩ ↔ |g₁f⟩ is weak
-(1/√15), while |g₁f⟩ couples strongly (Clebsch–Gordan factors of order 1) to the other
-non-stretched states. The strong couplings form their own split-off states and leave a
-near-dark combination that contains |tg₀⟩. Changing B (5 to 100 G) does not fix it: F stays
-between 0.63 and 0.87, and the pair leaks into ³P₂ m = ±1.
+All of it is at least 18 MHz from the laser, ≫ Ω₀ = 2 MHz, so there is no near-dark state
+and the 12-level gate (F = 0.98492) agrees with the 4-level one (0.98399). For |11⟩ at R = a
+the manifold is {|e₁g₁⟩, |g₁e₁⟩, |tc⟩, |ct⟩} with eigenvalues ±53 and ±118 kHz ≪ Ω₀.
 
-By contrast, |tg₁⟩ ↔ |g₁t⟩ (both stretched) is a clean two-state problem: M = 5 has only
-those two states.
-
-What this suggests:
-
-- the 4-level picture overestimates the blockade between opposite stretched states;
-- a blockade between same-spin (stretched–stretched) atoms is clean, but lin-θ-lin moves
-  equal spins together, so they stay a apart (J = 97 kHz);
-- the options are a transport that brings |g₁⟩ next to |g₁⟩, a different excitation
-  (e.g. σ⁻ from |g₀⟩ to m = −3 as well), or a stronger, non-perturbative blockade.
+The earlier σ⁺ scheme failed here (F = 0.61): its |tg₀⟩ ↔ |g₁f⟩ coupling was only 1/√15,
+and the strong couplings among the non-stretched states left a near-dark combination
+containing |tg₀⟩ within 0.3 MHz of resonance.
 
 This is the place to test your own scheme. Pass `levels = ALL_LEVELS` to `sr88_gate` and
 the matching `InternalLevels`, as `run_realistic.jl` does.
@@ -321,10 +321,10 @@ interaction, which acts for about 1 µs at the closest point.
 At the hold, the relative distance R = x₂ − x₁ of the |g₁⟩₁|g₀⟩₂ pair is a distribution, not
 a number:
 
-| V₀/h | ⟨R⟩ | σ_R | P(R < 20 nm) | P(R < 0) | J(⟨R⟩)/2π | ⟨J⟩/2π over the packets (\|R\| > 10 nm) |
+| V₀/h | ⟨R⟩ | σ_R | P(R < 20 nm) | P(R < 0) | \|J(⟨R⟩)\|/2π, J = −(2/3)C₃/R³ | ⟨J⟩/2π over the packets (\|R\| > 10 nm) |
 |---|---|---|---|---|---|---|
-| 1 MHz | 48.7 nm | 29.8 nm | 0.16 | 0.05 | 9.6 MHz | 57 MHz |
-| 10 MHz | 50.1 nm | 16.5 nm | 0.03 | 0.001 | 8.9 MHz | 25 MHz |
+| 1 MHz | 48.7 nm | 29.8 nm | 0.16 | 0.05 | 24.8 MHz | 146 MHz |
+| 10 MHz | 50.1 nm | 16.5 nm | 0.03 | 0.001 | 22.9 MHz | 64 MHz |
 
 ![packets at the hold](img/packets_hold.png)
 
@@ -357,20 +357,26 @@ there, and the probability of being there is ≈ 10⁻³.
 Checks: on the toy model it reproduces `QuantumHarmonic` (the conditional phase to 10⁻⁵, the
 recoil-limited laser transfer to 10⁻⁴; see the tests).
 
-The realistic grid is 127 × 127 points with 4 × 4 internal levels. The gate takes 10 min.
+The realistic grid is 127 × 127 points with 4 × 4 internal levels {g₀, g₁, e₀, e₁}. The gate
+takes 16 min.
 
 | layer | F (lossless) | φ_c (rad) | leakage | kept per input (00, 01, 10, 11) |
 |---|---|---|---|---|
+| classical | 0.98399 | 3.6476 | 3.3e-03 | 0.9999, 1.0000, 0.9869, 0.9999 |
+| quantum (`QuantumGrid`) | **0.95014** | 3.9583 | 1.7e-02 | 0.9997, 0.9999, 0.9312, 0.9997 |
 | *(σ⁺, old)* classical | 0.99689 | 3.3141 | 1.6e-03 | 0.9988, 0.9994, 0.9967, 0.9987 |
-| *(σ⁺, old)* quantum (`QuantumGrid`) | 0.89556 | 3.8209 | 7.9e-02 | 0.9986, 0.9992, 0.6867, 0.9983 |
+| *(σ⁺, old)* quantum | 0.89556 | 3.8209 | 7.9e-02 | 0.9986, 0.9992, 0.6867, 0.9983 |
 
-Only |10⟩ (the close pair) suffers. At the end:
+Diagonal phases (rad), classical −3.081, −3.134, −0.393, −3.081; quantum −2.950, −3.003,
+−0.572, −2.950.
 
-- its internal state is 87 % |10⟩, 6 % |tg₀⟩ and 6 % |g₁f⟩, so 12 % is stuck in ³D₃;
-- only 69 % is |10⟩ with both atoms in their motional ground states, so the rest of the
-  |10⟩ population is motionally excited.
+The π scheme is far more robust to the position spread than the σ⁺ one: the 2.6 × stronger
+coupling keeps J ≫ Ω over the whole packet. Only |10⟩ (the close pair) loses anything. At
+the end its internal state is 97.6 % |10⟩ and 0.9 % each in |e₁g₀⟩ and |g₁e₀⟩, and 93 % is
+|10⟩ with both atoms in their motional ground states; the rest is motionally excited by the
+exchange force −∂J/∂R. The quantum layer also adds ≈ 0.3 rad to the φ_c error.
 
-Convergence, from a pulse-only run at the hold (`θ` fixed at θ_max):
+Convergence, from a pulse-only run at the hold (`θ` fixed at θ_max) *(σ⁺, old; being re-run)*:
 
 | dt (µs) | points per x₀ | rmin (nm) | F | \|10⟩ kept |
 |---|---|---|---|---|
@@ -386,7 +392,7 @@ quantum result as F ≈ 0.90 ± 0.02. Even at the coarsest settings it is well b
 classical 0.997.
 
 Where the excitation sits, for input |10⟩ after the pulse (finer grid), as a function of the
-pair distance R:
+pair distance R *(σ⁺, old; being re-run)*:
 
 | R (nm) | P(R) before the pulse | fraction left in \|tg₀⟩ + \|g₁f⟩ |
 |---|---|---|
@@ -399,8 +405,8 @@ pair distance R:
 | 70–80 | 0.091 | 0.757 |
 | 80–90 | 0.023 | 0.355 |
 
-The close part of the pair is blockaded. Beyond about 65 nm, |J| = C₃/(√15 R³) drops below
-2π × 4 MHz, which is the peak Ω, and the laser excites |tg₀⟩. The dressed states feel a force
+*(σ⁺, old)* The close part of the pair is blockaded. Beyond about 65 nm, |J| = C₃/(√15 R³)
+drops below 2π × 4 MHz, which is the peak Ω, and the laser excites |tg₀⟩. The dressed states feel a force
 −∂J/∂R, which pushes the excited part outward and leaves the motion excited. The classical
 layer, with every atom sitting at exactly R = 50 nm, cannot see either effect. Ways to
 recover the fidelity:
