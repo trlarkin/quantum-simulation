@@ -82,13 +82,25 @@ end
 println("\n| dmin (nm) | Ω₀/2π (MHz) | τ (µs) | F | φ_c | φ₁₀ | leakage | mean Γ∫n_e dt |")
 println("|---|---|---|---|---|---|---|---|")
 sweep_rows = []
-for dmin in (0.030, 0.040, 0.050, 0.070, 0.100, 0.150), ΩMHz in (1.0, 2.0, 4.0)
+for dmin in (0.010, 0.0115, 0.012, 0.015, 0.020, 0.030, 0.040, 0.050, 0.070, 0.100, 0.150), ΩMHz in (1.0, 2.0, 4.0)
     ps, inf = sr88_gate(; levels = RED, dmin, Ω0 = 2π * ΩMHz, nsave = 101)
     rs, ts = simulate(L, ps; method = :expm, dt = gate_dt(inf))
     d = sum(decay_error(ts, inf)) / 4
     push!(sweep_rows, (; dmin, ΩMHz, F = fidelity(rs), φ = conditional_phase(rs), d))
-    @printf("| %.0f | %.0f | %.3f | %.5f | %.4f | %.3f | %.1e | %.3f |\n", 1e3dmin, ΩMHz, inf.τ, fidelity(rs),
+    @printf("| %g | %.0f | %.3f | %.5f | %.4f | %.3f | %.1e | %.3f |\n", 1e3dmin, ΩMHz, inf.τ, fidelity(rs),
             conditional_phase(rs), angle(rs.M[3, 3]), leakage(rs), d)
+end
+# closer still, with the ³P₂ magnetic phase switched off (as if cancelled by an echo):
+# where three nines become possible (md §5, "Closer")
+println("\n| dmin (nm) | Ω₀/2π (MHz) | F (magnetic off) | φ_c | φ₁₀ | leakage |")
+println("|---|---|---|---|---|---|")
+nomag_rows = []
+for dmin in (0.005, 0.007, 0.010, 0.015, 0.020, 0.030, 0.050), ΩMHz in (1.0, 2.0, 4.0)
+    ps, inf = sr88_gate(; levels = RED, dmin, Ω0 = 2π * ΩMHz, magnetic = false, nsave = 101)
+    rs, _ = simulate(L, ps; method = :expm, dt = gate_dt(inf))
+    push!(nomag_rows, (; dmin, ΩMHz, F = fidelity(rs)))
+    @printf("| %.0f | %.0f | %.5f | %.4f | %.3f | %.1e |\n", 1e3dmin, ΩMHz, fidelity(rs),
+            conditional_phase(rs), angle(rs.M[3, 3]), leakage(rs))
 end
 # the resonant sin² alternative and the effect of the magnetic interaction
 for (name, kw) in (("sin², B = −10 G", (; pulse = :sin2, τ = 0.5, B = -10.0)), ("box, no magnetic", (; magnetic = false)))
@@ -97,15 +109,19 @@ for (name, kw) in (("sin², B = −10 G", (; pulse = :sin2, τ = 0.5, B = -10.0)
     @printf("%s: F = %.5f φ_c = %.4f leakage = %.1e\n", name, fidelity(rs), conditional_phase(rs), leakage(rs))
 end
 fig = Figure(size = (900, 360))
-ax1 = Axis(fig[1, 1]; xlabel = "closest distance d_min (nm)", ylabel = "1 − F (lossless)", yscale = log10)
-ax2 = Axis(fig[1, 2]; xlabel = "closest distance d_min (nm)", ylabel = "1 − F + Γ∫n_e dt (estimate)", yscale = log10)
+ax1 = Axis(fig[1, 1]; xlabel = "closest distance d_min (nm)", ylabel = "1 − F (lossless)", yscale = log10, xscale = log10)
+ax2 = Axis(fig[1, 2]; xlabel = "closest distance d_min (nm)", ylabel = "1 − F + Γ∫n_e dt (estimate)", yscale = log10, xscale = log10)
 for Ωm in (1.0, 2.0, 4.0)
     rs = filter(x -> x.ΩMHz == Ωm, sweep_rows)
     x = [1e3 * s.dmin for s in rs]
     scatterlines!(ax1, x, [max(1 - s.F, 1e-6) for s in rs]; label = "Ω₀/2π = $Ωm MHz")
+    rn = filter(x -> x.ΩMHz == Ωm, nomag_rows)
+    scatterlines!(ax1, [1e3 * s.dmin for s in rn], [max(1 - s.F, 1e-6) for s in rn];
+                  linestyle = :dash, label = "Ω₀/2π = $Ωm MHz, magnetic off")
     scatterlines!(ax2, x, [max(1 - s.F + s.d, 1e-6) for s in rs]; label = "Ω₀/2π = $Ωm MHz")
 end
-axislegend(ax1; position = :lt)
+hlines!(ax1, [1e-3]; color = :gray, linestyle = :dot)
+axislegend(ax1; position = :lt, labelsize = 9)
 save(img("sweep_dmin.png"), fig)
 
 # ── 3. figures ──

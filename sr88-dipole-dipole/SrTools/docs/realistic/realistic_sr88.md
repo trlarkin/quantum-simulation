@@ -273,6 +273,47 @@ blockaded input; ideally 0.
 | 150 | 2 | 0.433 | 0.71452 | 5.6911 | −2.442 | 3.0e-03 | 0.113 |
 | 150 | 4 | 0.217 | 0.65918 | 5.9834 | −2.785 | 8.4e-04 | 0.058 |
 
+### Closer: reaching F ≥ 0.999
+
+*These distances are below anything a lattice transport is likely to reach cleanly: x₀ =
+11.6 nm, so at d_min ≲ 20 nm the two wavepackets overlap and contact (s-wave) collisions
+between ³P₂ atoms, which SrTools does not model, would matter. They are here to show what
+limits the gate.*
+
+| d_min (nm) | Ω₀/2π (MHz) | F (lossless) | φ_c | φ₁₀ | leakage | note |
+|---|---|---|---|---|---|---|
+| 20 | 2 | 0.86777 | 4.8160 | −1.561 | 5.7e-05 | magnetic phase −1.55 rad |
+| 15 | 2 | 0.63601 | 0.1805 | 3.075 | 5.5e-05 | magnetic phase ≈ −3.2 rad |
+| 12.5 | 2 | 0.94389 | 2.0699 | 1.186 | 5.4e-05 | |
+| 12 | 2 | 0.98689 | 2.6291 | 0.626 | 5.4e-05 | |
+| **11.5** | **2** | **0.99901** | **3.2783** | **−0.023** | **5.4e-05** | magnetic phase ≈ −4π: cancels by accident |
+| **11.5** | **4** | **0.99962** | **3.2275** | **−0.026** | **1.4e-05** | same, faster pulse |
+| 11 | 2 | 0.96052 | 4.0371 | −0.781 | 5.3e-05 | |
+| 10 | 2 | 0.65845 | 5.9897 | −2.734 | 5.3e-05 | |
+
+With the magnetic interaction on, going closer makes the blockade perfect (φ₁₀ from the light
+shift → 0) but the ³P₂–³P₂ magnetic Ising phase of the |g₁g₀⟩ pair grows as 1/R³ and wraps
+around several times. Three nines appear only where it happens to be a multiple of 2π
+(d_min ≈ 11.5 nm), and there a 0.5 nm change in d_min moves φ_c by 0.6 rad.
+
+Without the magnetic interaction (`magnetic = false`, i.e. if it is cancelled, for example by
+an echo or a symmetric transport):
+
+| d_min (nm) | F, Ω₀/2π = 1 MHz | F, 2 MHz | F, 4 MHz | φ_c at 4 MHz |
+|---|---|---|---|---|
+| 50 | 0.99355 | 0.99092 | 0.97891 | 3.6596 |
+| 30 | 0.99691 | 0.99853 | 0.99812 | 3.2971 |
+| 20 | 0.99735 | 0.99919 | 0.99962 | 3.2256 |
+| 15 | 0.99744 | **0.99930** | **0.99975** | 3.2082 |
+| 10 | 0.99748 | 0.99935 | 0.99982 | 3.1993 |
+| 7 | 0.99749 | 0.99936 | 0.99983 | 3.1968 |
+| 5 | 0.99750 | 0.99936 | 0.99984 | 3.1960 |
+
+So three nines need d_min ≲ 20 nm and the magnetic phase cancelled. Below ≈ 15 nm the
+blockade is complete (φ₁₀ → 0) and F saturates: what is left is the weak exchange of the
+free pairs at R = a (J = 65 kHz in |00⟩ and |11⟩), which costs ∝ J(a)/Ω₀ and is why a faster
+pulse (Ω₀ = 2π × 4 MHz) does better.
+
 ![sweep](img/sweep_dmin.png)
 
 - With the stronger π coupling (2/3 instead of 1/√15) the blockade holds out to ≈ 70 nm.
