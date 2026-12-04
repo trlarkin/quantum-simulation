@@ -446,7 +446,7 @@ Hamiltonian) draw one column per computational input:
 1. **Scene** (as in `draw_scene`).
 2. **Bloch sphere of the driven two-level system** {|k⟩, |b_k⟩}. |b_k⟩ =
    (1 − |k⟩⟨k|)Ĥ_laser|k⟩, normalised, is the state the laser couples |k⟩ to. It is taken at
-   the time of the largest coupling, so for example |b₁₁⟩ = (|tg₁⟩ + e^{ikΔx}|g₁t⟩)/√2. The
+   the time of the largest coupling, so for example |b₁₁⟩ = (|e₁g₁⟩ + |g₁e₁⟩)/√2. The
    vector comes from the internal density matrix ρ_int = Tr_motion|ψ⟩⟨ψ|
    (`internal_density`), so for a quantum layer |r| < 1 shows coherence lost to the motion.
    The trail is the path so far.
@@ -463,28 +463,32 @@ Hamiltonian) draw one column per computational input:
    plus the running φ_c(t) = φ₀₀ − φ₀₁ − φ₁₀ + φ₁₁. The x axis runs over the saved times, so
    the 0.5 µs pulse is stretched.
 
-At the pulse peak (both layers; `run_gate_views.jl` prints this) *(σ⁺, old)*:
+At the pulse peak (both layers; `run_gate_views.jl` prints this). Each input's bright state is
+the symmetric single excitation, so Ω_eff = √2 Ω₀ = 2π × 2.83 MHz. The level panel shows the
+laser-free levels; the laser itself sits at Δ = Ω₀/√3 = 2π × 1.155 MHz on top of them.
 
-| input | Ω/2π | levels the laser sees (Δ/2π, weight) | two-level reading |
+| input | Ω_eff/2π | levels the laser sees (Δ/2π, weight) | two-level reading |
 |---|---|---|---|
-| \|00⟩ | 1.46 MHz | \|fg₀⟩/\|g₀f⟩ at +4.67 MHz (w = 1) | σ⁺ on \|g₀⟩ → \|f⟩ with CG 1/√15, detuned by (2/3)μ_B B: a small light shift |
-| \|01⟩ | 4.13 MHz | \|g₀t⟩ at 0 (0.94), \|fg₁⟩ at +4.67 MHz (0.06) | resonant 2π: phase π |
-| \|10⟩ | 4.13 MHz | \|tg₀⟩–\|g₁f⟩ split by the exchange: −6.86 MHz (0.38), +11.5 MHz (0.62) | blockade: both dressed levels detuned by more than Ω |
-| \|11⟩ | 5.66 MHz = √2 × 4 | \|tg₁⟩ ± \|g₁t⟩ at ±0.097 MHz (0.86 / 0.14) | √2-enhanced 2π, almost unblockaded (J(a) ≪ Ω) |
+| \|00⟩ | 2.83 MHz | (\|e₀g₀⟩ + \|g₀e₀⟩)/√2 at −0.065 MHz (w = 1) | free: J(a) ≪ Ω, one detuned cycle per atom, phase i · i |
+| \|01⟩ | 2.83 MHz | (\|e₀g₁⟩ + \|g₀e₁⟩)/√2 at −0.010 MHz (1) | free (2a − d_min apart) |
+| \|10⟩ | 2.83 MHz | (\|e₁g₀⟩ + \|g₁e₀⟩)/√2 at −23.0 MHz (1) | blockaded: 23 MHz ≫ Ω_eff, stays in \|g₁g₀⟩ |
+| \|11⟩ | 2.83 MHz | (\|e₁g₁⟩ + \|g₁e₁⟩)/√2 at −0.065 MHz (1) | free |
 
-The 0.86/0.14 split for |11⟩ is the recoil phase e^{ikΔx} between the two atoms (kΔx = 0.76
-rad). It puts 14 % of the bright state on the antisymmetric pair state.
+With B = 0 and k = 0 each bright state is a single exchange eigenstate (w = 1), so every
+input is an exact two-level system {|k⟩, |b_k⟩} with Rabi frequency √2 Ω₀ and detuning
+Δ − J(R).
 
-Final gate phases (rad) and amplitudes |⟨ψ_ref|ψ⟩| *(σ⁺, old)*:
+Final gate phases (rad) and amplitudes |⟨ψ_ref|ψ⟩|:
 
 | layer | φ₀₀ | φ₀₁ | φ₁₀ | φ₁₁ | φ_c | \|amp\| (00, 01, 10, 11) |
 |---|---|---|---|---|---|---|
-| classical | 0.145 | −3.071 | −0.130 | −0.033 | −2.969 | 0.9994, 0.9997, 0.9983, 0.9994 |
-| quantum (`QuantumGrid`) | 0.145 | −3.072 | −0.633 | −0.034 | −2.467 | 0.9994, 0.9996, 0.8274, 0.9992 |
+| classical | −3.081 | −3.134 | −0.393 | −3.081 | −2.636 | 0.9999, 1.0000, 0.9935, 0.9999 |
+| quantum (`QuantumGrid`) | −3.081 | −3.134 | −0.701 | −3.081 | −2.326 | 0.9999, 1.0000, 0.9633, 0.9999 |
 
-The two layers agree on every input except |10⟩. There the quantum layer picks up an extra
-−0.5 rad and loses 17 % of the amplitude, which is the position-spread blockade of §8. Its
-Bloch vector shrinks to |r| = 0.83 during the pulse.
+The free inputs all end at ≈ −π (i · i) in both layers. |10⟩ ends near 0, which is the
+blockade; the residual −0.39 rad (classical) is the light shift of the blockaded pair plus
+the magnetic transport phase, and the quantum layer adds another −0.31 rad and loses 3.7 %
+of the amplitude to the spread of R (§8).
 
 Classical, at the pulse peak:
 
