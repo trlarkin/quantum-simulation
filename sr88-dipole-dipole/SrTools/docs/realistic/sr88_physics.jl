@@ -6,24 +6,24 @@
 #                dipole–dipole exchange, plus the (weak) ³P₂–³P₂ magnetic dipole–dipole
 #
 # Units: ħ = 1, length in µm, time in µs, so energies are angular frequencies in rad/µs
-# (2π × 1 MHz = 2π rad/µs). Quantization axis z = lattice axis = atom axis = B field.
+# (2π × 1 MHz = 2π rad/µs). Electromagnetism in Gaussian (CGS) units: 4πε₀ = 1, μ₀/4π = 1,
+# so V_dd = (d₁·d₂ − 3 d₁ᶻd₂ᶻ)/R³ and V_mag = (μ₁·μ₂ − 3 μ₁ᶻμ₂ᶻ)/R³; the constants below
+# are CGS (erg, cm, s, statC). Quantization axis z = lattice axis = atom axis = B field.
 #
 # Level labels:
 #   ³P₂:  m = −2 :g0   −1 :a   0 :b   +1 :c   +2 :g1
 #   ³D₃:  m = −3 :r   −2 :e0  −1 :f   0 :u   +1 :v   +2 :e1  +3 :t
 using SrTools, LinearAlgebra
 
-# ───────────────────────────── constants ─────────────────────────────
-const ħ_SI   = 1.054571817e-34
-const h_SI   = 2π * ħ_SI
-const amu    = 1.66053906660e-27
-const ε0_SI  = 8.8541878128e-12
-const μ0_4π  = 1e-7                       # μ₀/4π (SI)
-const μB_SI  = 9.2740100783e-24
-const Debye  = 3.33564e-30
+# ───────────────────────────── constants (CGS / Gaussian) ─────────────────────────────
+const ħ_cgs  = 1.054571817e-27            # erg·s
+const h_cgs  = 2π * ħ_cgs
+const amu_g  = 1.66053906660e-24          # g
+const μB_cgs = 9.2740100783e-21           # erg/G
+const Debye  = 1e-18                      # statC·cm
 
 "ħ = 1 mass of ⁸⁸Sr in µs/µm² (M = m/ħ)."
-const M_Sr = 87.9056125 * amu / ħ_SI * 1e-6          # ≈ 1384
+const M_Sr = 87.9056125 * amu_g / ħ_cgs * 1e-2   # g/(erg·s) = s/cm² → µs/µm² (×10⁶/10⁸); ≈ 1384
 
 const g_P2 = 3 / 2                        # Landé g, ³P₂ (LS coupling)
 const g_D3 = 4 / 3                        # Landé g, ³D₃
@@ -35,15 +35,17 @@ const Γ_D3  = 2π * 0.057                   # rad/µs, ³D₃ linewidth (τ = 2
 μB(B_G) = 2π * 1.39962449 * B_G
 
 """
-Stretched (|J=2,m=2⟩ ↔ |J'=3,m'=3⟩) dipole C₃ = d²/(4πε₀ħ) in rad/µs·µm³, from Γ and λ:
-d² = 3πε₀ħ Γ (λ/2π)³  ⇒  C₃ = (3/4) Γ (λ/2π)³. Gives d = 5.34 D and C₃ = 2π × 4.30 kHz·µm³.
+Stretched (|J=2,m=2⟩ ↔ |J'=3,m'=3⟩) dipole C₃ = d²/ħ (Gaussian units) in rad/µs·µm³, from
+Γ and λ: Γ = 4ω³d²/(3ħc³) ⇒ d² = (3/4) ħΓ (λ/2π)³ ⇒ C₃ = (3/4) Γ (λ/2π)³.
+Gives d = 5.34 D and C₃ = 2π × 4.30 kHz·µm³.
 """
 C3_stretched(Γ = Γ_D3, λ = λ_DD) = 0.75 * Γ * (λ / 2π)^3
+"d in debye (10⁻¹⁸ statC·cm): d² = (3/4) ħΓ (λ/2π)³ in CGS."
 dipole_debye(Γ = Γ_D3, λ = λ_DD) =
-    sqrt(3π * ε0_SI * ħ_SI * Γ * 1e6 * (λ * 1e-6 / 2π)^3) / Debye
+    sqrt(0.75 * ħ_cgs * Γ * 1e6 * (λ * 1e-4 / 2π)^3) / Debye
 
-"³P₂–³P₂ magnetic C₃ prefactor (μ₀/4π)(g μ_B)²/ħ in rad/µs·µm³ (≈ 2π × 2.9 Hz·µm³ × ...)."
-C3_magnetic(g = g_P2) = μ0_4π * (g * μB_SI)^2 / ħ_SI * 1e-6 * 1e18
+"³P₂–³P₂ magnetic C₃ prefactor (g μ_B)²/ħ (Gaussian units) in rad/µs·µm³ (≈ 2π × 0.029 Hz·µm³)."
+C3_magnetic(g = g_P2) = (g * μB_cgs)^2 / ħ_cgs * 1e-6 * 1e12     # erg·cm³/(erg·s) → rad/µs·µm³
 
 # ───────────────────────────── angular momentum ─────────────────────────────
 const P2_LABELS = Dict(-2 => :g0, -1 => :a, 0 => :b, 1 => :c, 2 => :g1)
@@ -242,7 +244,7 @@ SrTools.coupling_energy(x::SrDipoleExchange, from, to, R1, R2) =
     SrMagneticDipole(; levels)
 
 Diagonal (Ising) part of the ³P₂–³P₂ magnetic dipole–dipole interaction on the z axis,
-V = −2 (μ₀/4π)(g μ_B)² m₁ m₂ / R³ (flip-flop terms are left out). Weak: ≈ 2π × 0.1 kHz
+V = −2 (g μ_B)² m₁ m₂ / R³ (Gaussian units; flip-flop terms are left out). Weak: ≈ 2π × 0.1 kHz
 at 100 nm for |g₀⟩|g₁⟩, but it acts for the whole transport.
 """
 struct SrMagneticDipole <: AbstractInteraction

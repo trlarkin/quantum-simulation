@@ -37,15 +37,20 @@ That is a CZ: φ_c = π.
 ħ = 1, lengths in µm, times in µs, so energies are angular frequencies in rad/µs
 (2π × 1 MHz = 2π rad/µs). The mass is M = m/ħ = 1384 µs/µm².
 
+Electromagnetic quantities are in **Gaussian units**: 4πε₀ = 1 and μ₀/4π = 1, so the
+dipole–dipole interaction is V̂ = (d̂₁·d̂₂ − 3d̂₁ᶻd̂₂ᶻ)/R³, a dipole moment is in statC·cm
+(1 D = 10⁻¹⁸ statC·cm = 0.393 e a₀), and Γ = 4ω³d²/(3ħc³). The numbers are the same in any
+unit system; only the formulas lose their 4πε₀ and μ₀/4π.
+
 | quantity | value | where |
 |---|---|---|
 | ³P₂ → ³D₃ (5s4d) wavelength | 2.923 µm | arXiv:2606.02560 |
 | ³D₃ linewidth Γ | 2π × 57 kHz (τ = 2.8 µs), decays only to ³P₂ | arXiv:2606.02560 |
 | stretched dipole d = ⟨³D₃ 3\|d₊₁\|³P₂ 2⟩ | 5.34 D (computed from Γ, λ; matches the paper) | `dipole_debye()` |
-| C₃ = d²/4πε₀ (stretched, R ∥ z) | 2π × 4.30 kHz·µm³ | `C3_stretched()` |
+| C₃ = d² (stretched, Gaussian units) = (3/4) ħΓ(λ/2π)³ | 2π × 4.30 kHz·µm³ | `C3_stretched()` |
 | ³P₂ → ³S₁ | 707.2 nm; lattice at λ = 708 nm, a = 354 nm | `Sr3S1Lattice` |
 | Landé g | ³P₂: 3/2, ³D₃: 4/3 | `g_P2`, `g_D3` |
-| ³P₂–³P₂ magnetic C₃ prefactor (μ₀/4π)(gμ_B)² | 2π × 0.029 Hz·µm³ | `C3_magnetic()` |
+| ³P₂–³P₂ magnetic C₃ prefactor (gμ_B)² (Gaussian units) | 2π × 0.029 Hz·µm³ | `C3_magnetic()` |
 
 So the ³D₃ exchange is about 10⁵ × stronger than the ³P₂ magnetic interaction. C₃ is
 defined with the stretched matrix element; a π–π exchange along z carries
@@ -143,7 +148,7 @@ In the 4-level model it has four couplings, all −(2/3) C₃/R³ (R along z, so
 apart), and |e₀g₀⟩ ↔ |g₀e₀⟩, |e₁g₁⟩ ↔ |g₁e₁⟩ (|00⟩ and |11⟩, a apart).
 
 **`SrMagneticDipole`.** This is the Ising part of the ³P₂–³P₂ magnetic interaction,
-−2(μ₀/4π)(gμ_B)² m₁m₂/R³.
+−2(gμ_B)² m₁m₂/R³ (Gaussian units).
 
 ### What SrTools gained for this
 
