@@ -9,16 +9,16 @@ rebuilt with physical ⁸⁸Sr numbers instead of dimensionless toy values. Ever
 
 **Short version.**
 
-- With a 4-level model {|0⟩, |1⟩, |e⟩, |f⟩}, the scheme works on paper: closest distance
+- With a 4-level model {|g₀⟩, |g₁⟩, |t⟩, |f⟩}, the scheme works on paper: closest distance
   50 nm, a 0.5 µs 2π pulse, F = 0.997 (lossless).
 - The ³D₃ lifetime (2.8 µs) costs a further ≈ 4 % (Γ∫n_e dt).
-- With all of ³P₂ and ³D₃ (12 levels per atom), the |1⟩₁|0⟩₂ pair is **not** blockaded:
-  |e 0⟩ sits in a nearly dark exchange state (eigenvalues 0 and 0.3 MHz carry 89 % of
+- With all of ³P₂ and ³D₃ (12 levels per atom), the |g₁⟩₁|g₀⟩₂ pair is **not** blockaded:
+  |tg₀⟩ sits in a nearly dark exchange state (eigenvalues 0 and 0.3 MHz carry 89 % of
   its weight), so F = 0.61. Section 6 explains why.
 - The motion is adiabatic for 40 µs ramps. At V₀ = h × 1 MHz the wavepackets
   (x₀ = 21 nm) overlap at 50 nm, so the default lattice depth is now h × 10 MHz.
 - **With quantum motion (4 levels, `QuantumGrid`), F drops from 0.997 to ≈ 0.90.** The
-  relative distance of the |1⟩₁|0⟩₂ pair is spread over σ_R ≈ 16 nm. Its tail at
+  relative distance of the |g₁⟩₁|g₀⟩₂ pair is spread over σ_R ≈ 16 nm. Its tail at
   R ≳ 60 nm sees J ≲ Ω and is not blockaded, and the R-dependent J(R) kicks the packets.
   So |10⟩ keeps only 65–70 % of its amplitude in the motional ground state. Section 8
   covers this.
@@ -39,20 +39,25 @@ rebuilt with physical ⁸⁸Sr numbers instead of dimensionless toy values. Ever
 | ³P₂–³P₂ magnetic C₃ prefactor (μ₀/4π)(gμ_B)² | 2π × 0.029 Hz·µm³ | `C3_magnetic()` |
 
 So the ³D₃ exchange is about 10⁵ × stronger than the ³P₂ magnetic interaction. At 50 nm,
-|⟨1f|V̂|e0⟩| = C₃/(√15 R³) = 2π × 8.9 MHz. At the lattice spacing, |⟨1e|V̂|e1⟩| = C₃/a³ =
+|⟨g₁f|V̂|tg₀⟩| = C₃/(√15 R³) = 2π × 8.9 MHz. At the lattice spacing, |⟨g₁t|V̂|tg₁⟩| = C₃/a³ =
 2π × 97 kHz.
 
 ## 2. Levels
 
-Labels are single characters, as the SrTools scene helpers expect:
+Labels are symbols. In the text the qubit is g₀, g₁ (code `:g0`, `:g1`) and a two-atom
+configuration is the two labels side by side, atom 1 first: |tg₀⟩, |e₁a⟩ (code `"tg0"`, `"e1a"`).
+A computational input |ab⟩ (|00⟩, |01⟩, |10⟩, |11⟩) means |g_a g_b⟩, so |10⟩ = |g₁g₀⟩.
 
 | ³P₂ m | −2 | −1 | 0 | +1 | +2 |
 |---|---|---|---|---|---|
-| label | `:0` (qubit) | `:a` | `:b` | `:c` | `:1` (qubit) |
+| label | `:g0` (qubit) | `:a` | `:b` | `:c` | `:g1` (qubit) |
 
 | ³D₃ m | −3 | −2 | −1 | 0 | +1 | +2 | +3 |
 |---|---|---|---|---|---|---|---|
-| label | `:r` | `:s` | `:f` | `:u` | `:v` | `:w` | `:e` |
+| label | `:r` | `:e0` | `:f` | `:u` | `:v` | `:e1` | `:t` |
+
+The ³D₃ partners of the qubit states (same m) are e₀ = `:e0` (m = −2) and e₁ = `:e1` (m = +2).
+The laser drives |g₁⟩ → |t⟩ (σ⁺, m = +3) and |g₀⟩ → |f⟩ (σ⁺, m = −1).
 
 The quantization axis z is the lattice axis, which is also the atom axis and the B field.
 
@@ -67,22 +72,22 @@ The quantization axis z is the lattice axis, which is also the atom axis and the
 
 so the qubit lattices are perfectly spin-dependent. The intermediate m see a weighted
 mixture. The ³D₃ polarizability near 707 nm is not modelled. By default a ³D₃ level m
-follows the ³P₂ level m − 1 it is excited from, so |e⟩ rides with |1⟩; change this with
+follows the ³P₂ level m − 1 it is excited from, so |t⟩ rides with |g₁⟩; change this with
 `D3_parent`. arXiv:2606.02560 found that 597 nm is magic for the ±2 → ±3 lines, which may
 be a better choice than this assumption. The lattice is lossless here: scattering from the
 near-resonant light is left out.
 
 Transport ramps θ from 0 to θ_max = π(1 − d_min/a) in 40 µs with a sin² profile, holds it
-for 1 µs, and ramps back. That brings |1⟩ of atom 1 to d_min from |0⟩ of atom 2.
+for 1 µs, and ramps back. That brings |g₁⟩ of atom 1 to d_min from |g₀⟩ of atom 2.
 
 **`zeeman_frame(B)`: a `LevelShifts` piece, new in SrTools.** It works in the frame that
-removes g_P m μ_B B from every ³P₂ level and keeps the laser resonant on |1⟩ → |e⟩. In that
+removes g_P m μ_B B from every ³P₂ level and keeps the laser resonant on |g₁⟩ → |t⟩. In that
 frame all ³P₂ levels have zero energy, and the ³D₃ level m has δ_m = (3 − m) μ_B B / 6.
 Both the laser and the exchange stay time-independent in this frame.
 
 **`sr_3D3_laser(; Ω)`.** This is a σ⁺ beam at 2.923 µm along z, with recoil
 k = 2π/2.923 µm. It drives every ³P₂ m → ³D₃ m+1 with weight ⟨2 m;1 1|3 m+1⟩: 1 for
-|1⟩ → |e⟩ and 1/√15 for |0⟩ → |f⟩, which is off-resonant by (2/3) μ_B B. The pulse is a
+|g₁⟩ → |t⟩ and 1/√15 for |g₀⟩ → |f⟩, which is off-resonant by (2/3) μ_B B. The pulse is a
 sin² 2π pulse of length τ, centred in the hold.
 
 **`SrDipoleExchange`: uses the new off-diagonal interaction interface.** The operator is
@@ -112,8 +117,8 @@ by hand. Two simplifications apply:
 ## 4. The gate, classical positions, 4 levels
 
 ```julia
-p, info = sr88_gate(; levels = [Symbol("0"), Symbol("1"), :e, :f])   # all defaults physical
-L = Layer(InternalLevels([Symbol("0"), Symbol("1"), :e, :f]), ClassicalBO())
+p, info = sr88_gate(; levels = [:g0, :g1, :t, :f])   # all defaults physical
+L = Layer(InternalLevels([:g0, :g1, :t, :f]), ClassicalBO())
 r, traj = simulate(L, p; method = :expm, dt = gate_dt(info))
 ```
 
@@ -125,13 +130,13 @@ Defaults:
 - τ = 0.5 µs, so the peak Ω is 2π × 4 MHz;
 - B = 5 G.
 
-How it works: the 2π pulse gives −1 to every |1⟩ that is not blockaded.
+How it works: the 2π pulse gives −1 to every |g₁⟩ that is not blockaded.
 
 | input | what happens | sign |
 |---|---|---|
-| \|01⟩ | atom 2's \|1⟩ is far from atom 1's \|0⟩ | −1 |
-| \|10⟩ | atom 1's \|1⟩ is 50 nm from atom 2's \|0⟩ and blockaded by \|e0⟩ ↔ \|1f⟩ | +1 |
-| \|11⟩ | both \|1⟩ are a apart (J = 97 kHz ≪ Ω), so both atoms do 2π | +1 |
+| \|01⟩ | atom 2's \|g₁⟩ is far from atom 1's \|g₀⟩ | −1 |
+| \|10⟩ | atom 1's \|g₁⟩ is 50 nm from atom 2's \|g₀⟩ and blockaded by \|tg₀⟩ ↔ \|g₁f⟩ | +1 |
+| \|11⟩ | both \|g₁⟩ are a apart (J = 97 kHz ≪ Ω), so both atoms do 2π | +1 |
 
 So φ_c = −π, a CZ up to local Z rotations.
 
@@ -141,13 +146,13 @@ So φ_c = −π, a CZ up to local Z rotations.
 | classical, all 12 levels | 0.60787 | 0.0918 | 1.7e-02 | 0.002, 0.051, 0.059, 0.100 |
 
 Γ∫n_e dt is the expected number of photons scattered from ³D₃ during the pulse, an estimate
-of the spontaneous-emission error that the lossless model leaves out. Since |e⟩ decays only
-to |1⟩ this is not leakage, but the photon still dephases the qubit.
+of the spontaneous-emission error that the lossless model leaves out. Since |t⟩ decays only
+to |g₁⟩ this is not leakage, but the photon still dephases the qubit.
 
 ![scene at the hold](img/scene_hold.png)
 
 The populations during the pulse (4-level model) show |01⟩ doing a full 2π, |11⟩ going
-through |ee⟩, and |10⟩ staying blockaded:
+through |tg₁⟩ + |g₁t⟩, and |10⟩ staying blockaded:
 
 ![populations during the pulse](img/populations_pulse.png)
 
@@ -188,30 +193,30 @@ Full frame rate: [gate_realistic_classical.mp4](img/gate_realistic_classical.mp4
 ![sweep](img/sweep_dmin.png)
 
 - The blockade needs d_min ≲ 50 nm, which is your "very close" (J ∝ 1/R³ with the weak
-  1/√15 Clebsch–Gordan factor of |0⟩ → |f⟩).
+  1/√15 Clebsch–Gordan factor of |g₀⟩ → |f⟩).
 - A short pulse (0.25 µs) fails because Ω becomes comparable to J. A long pulse pays in
   Γ∫n_e dt, which is about 0.15 × τ/µs per excited atom.
 - φ_c is about 0.17 rad off π at the optimum, which tuning the pulse could recover.
 
 ## 6. The 12-level model: why |10⟩ is not blockaded
 
-The pulse drives |10⟩ → |e0⟩. In the full manifolds, the exchange couples |e0⟩ to
-|1f⟩, |wa⟩, |cu⟩, |vb⟩, |aw⟩, |uc⟩, |bv⟩, |0e⟩ and |f1⟩: all states with M = 1 and one
+The pulse drives |10⟩ → |tg₀⟩. In the full manifolds, the exchange couples |tg₀⟩ to
+|g₁f⟩, |e₁a⟩, |cu⟩, |vb⟩, |ae₁⟩, |uc⟩, |bv⟩, |g₀t⟩ and |fg₁⟩: all states with M = 1 and one
 ³D₃ excitation. Diagonalising this block at R = 50 nm and B = 5 G (`run_realistic.jl`, §1b)
-gives the following (eigenvalue/2π and weight of |e0⟩):
+gives the following (eigenvalue/2π and weight of |tg₀⟩):
 
 | E/2π (MHz) | −24.4 | −18.0 | **−0.005** | **0.30** | 23.9 | 30.2 |
 |---|---|---|---|---|---|---|
-| weight of \|e0⟩ | 0.027 | 0.030 | **0.447** | **0.442** | 0.020 | 0.020 |
+| weight of \|tg₀⟩ | 0.027 | 0.030 | **0.447** | **0.442** | 0.020 | 0.020 |
 
-89 % of |e0⟩ sits within 0.3 MHz of zero, far below Ω = 2π × 4 MHz, so the laser drives
-it almost as if there were no interaction. The direct coupling |e0⟩ ↔ |1f⟩ is weak
-(1/√15), while |1f⟩ couples strongly (Clebsch–Gordan factors of order 1) to the other
+89 % of |tg₀⟩ sits within 0.3 MHz of zero, far below Ω = 2π × 4 MHz, so the laser drives
+it almost as if there were no interaction. The direct coupling |tg₀⟩ ↔ |g₁f⟩ is weak
+(1/√15), while |g₁f⟩ couples strongly (Clebsch–Gordan factors of order 1) to the other
 non-stretched states. The strong couplings form their own split-off states and leave a
-near-dark combination that contains |e0⟩. Changing B (5 to 100 G) does not fix it: F stays
+near-dark combination that contains |tg₀⟩. Changing B (5 to 100 G) does not fix it: F stays
 between 0.63 and 0.87, and the pair leaks into ³P₂ m = ±1.
 
-By contrast, |e1⟩ ↔ |1e⟩ (both stretched) is a clean two-state problem: M = 5 has only
+By contrast, |tg₁⟩ ↔ |g₁t⟩ (both stretched) is a clean two-state problem: M = 5 has only
 those two states.
 
 What this suggests:
@@ -219,8 +224,8 @@ What this suggests:
 - the 4-level picture overestimates the blockade between opposite stretched states;
 - a blockade between same-spin (stretched–stretched) atoms is clean, but lin-θ-lin moves
   equal spins together, so they stay a apart (J = 97 kHz);
-- the options are a transport that brings |1⟩ next to |1⟩, a different excitation
-  (e.g. σ⁻ from |0⟩ to m = −3 as well), or a stronger, non-perturbative blockade.
+- the options are a transport that brings |g₁⟩ next to |g₁⟩, a different excitation
+  (e.g. σ⁻ from |g₀⟩ to m = −3 as well), or a stronger, non-perturbative blockade.
 
 This is the place to test your own scheme. Pass `levels = ALL_LEVELS` to `sr88_gate` and
 the matching `InternalLevels`, as `run_realistic.jl` does.
@@ -243,9 +248,9 @@ interaction, which acts for about 1 µs at the closest point.
 | 10 | 11.6 | 20 | 3.0e-04 | 3.0e-04 | 1.3e-04 |
 | 10 | 11.6 | 40 | 1.9e-06 | 1.9e-06 | 2.1e-06 |
 
-(The numbers are the same for atom 1 in |1⟩ and atom 2 in |0⟩, by symmetry.)
+(The numbers are the same for atom 1 in |g₁⟩ and atom 2 in |g₀⟩, by symmetry.)
 
-At the hold, the relative distance R = x₂ − x₁ of the |1⟩₁|0⟩₂ pair is a distribution, not
+At the hold, the relative distance R = x₂ − x₁ of the |g₁⟩₁|g₀⟩₂ pair is a distribution, not
 a number:
 
 | V₀/h | ⟨R⟩ | σ_R | P(R < 20 nm) | P(R < 0) | J(⟨R⟩)/2π | ⟨J⟩/2π over the packets (\|R\| > 10 nm) |
@@ -274,7 +279,7 @@ a number:
   so every piece above works unchanged:
 
 ```julia
-quantum = Layer(InternalLevels([Symbol("0"), Symbol("1"), :e, :f]), QuantumGrid(; rmin = 0.010))
+quantum = Layer(InternalLevels([:g0, :g1, :t, :f]), QuantumGrid(; rmin = 0.010))
 r, traj = simulate(quantum, p; dt = gate_dt(info; fine = 0.002, coarse = 0.025))
 ```
 
@@ -293,7 +298,7 @@ The realistic grid is 127 × 127 points with 4 × 4 internal levels. The gate ta
 
 Only |10⟩ (the close pair) suffers. At the end:
 
-- its internal state is 87 % |10⟩, 6 % |e0⟩ and 6 % |1f⟩, so 12 % is stuck in ³D₃;
+- its internal state is 87 % |10⟩, 6 % |tg₀⟩ and 6 % |g₁f⟩, so 12 % is stuck in ³D₃;
 - only 69 % is |10⟩ with both atoms in their motional ground states, so the rest of the
   |10⟩ population is motionally excited.
 
@@ -315,7 +320,7 @@ classical 0.997.
 Where the excitation sits, for input |10⟩ after the pulse (finer grid), as a function of the
 pair distance R:
 
-| R (nm) | P(R) before the pulse | fraction left in \|e0⟩ + \|1f⟩ |
+| R (nm) | P(R) before the pulse | fraction left in \|tg₀⟩ + \|g₁f⟩ |
 |---|---|---|
 | 10–20 | 0.027 | 0.016 |
 | 20–30 | 0.073 | 0.029 |
@@ -327,7 +332,7 @@ pair distance R:
 | 80–90 | 0.023 | 0.355 |
 
 The close part of the pair is blockaded. Beyond about 65 nm, |J| = C₃/(√15 R³) drops below
-2π × 4 MHz, which is the peak Ω, and the laser excites |e0⟩. The dressed states feel a force
+2π × 4 MHz, which is the peak Ω, and the laser excites |tg₀⟩. The dressed states feel a force
 −∂J/∂R, which pushes the excited part outward and leaves the motion excited. The classical
 layer, with every atom sitting at exactly R = 50 nm, cannot see either effect. Ways to
 recover the fidelity:
@@ -362,7 +367,7 @@ Hamiltonian) draw one column per computational input:
 1. **Scene** (as in `draw_scene`).
 2. **Bloch sphere of the driven two-level system** {|k⟩, |b_k⟩}. |b_k⟩ =
    (1 − |k⟩⟨k|)Ĥ_laser|k⟩, normalised, is the state the laser couples |k⟩ to. It is taken at
-   the time of the largest coupling, so for example |b₁₁⟩ = (|e1⟩ + e^{ikΔx}|1e⟩)/√2. The
+   the time of the largest coupling, so for example |b₁₁⟩ = (|tg₁⟩ + e^{ikΔx}|g₁t⟩)/√2. The
    vector comes from the internal density matrix ρ_int = Tr_motion|ψ⟩⟨ψ|
    (`internal_density`), so for a quantum layer |r| < 1 shows coherence lost to the motion.
    The trail is the path so far.
@@ -383,10 +388,10 @@ At the pulse peak (both layers; `run_gate_views.jl` prints this):
 
 | input | Ω/2π | levels the laser sees (Δ/2π, weight) | two-level reading |
 |---|---|---|---|
-| \|00⟩ | 1.46 MHz | \|f0⟩/\|0f⟩ at +4.67 MHz (w = 1) | σ⁺ on \|0⟩ → \|f⟩ with CG 1/√15, detuned by (2/3)μ_B B: a small light shift |
-| \|01⟩ | 4.13 MHz | \|0e⟩ at 0 (0.94), \|f1⟩ at +4.67 MHz (0.06) | resonant 2π: phase π |
-| \|10⟩ | 4.13 MHz | \|e0⟩–\|1f⟩ split by the exchange: −6.86 MHz (0.38), +11.5 MHz (0.62) | blockade: both dressed levels detuned by more than Ω |
-| \|11⟩ | 5.66 MHz = √2 × 4 | \|e1⟩ ± \|1e⟩ at ±0.097 MHz (0.86 / 0.14) | √2-enhanced 2π, almost unblockaded (J(a) ≪ Ω) |
+| \|00⟩ | 1.46 MHz | \|fg₀⟩/\|g₀f⟩ at +4.67 MHz (w = 1) | σ⁺ on \|g₀⟩ → \|f⟩ with CG 1/√15, detuned by (2/3)μ_B B: a small light shift |
+| \|01⟩ | 4.13 MHz | \|g₀t⟩ at 0 (0.94), \|fg₁⟩ at +4.67 MHz (0.06) | resonant 2π: phase π |
+| \|10⟩ | 4.13 MHz | \|tg₀⟩–\|g₁f⟩ split by the exchange: −6.86 MHz (0.38), +11.5 MHz (0.62) | blockade: both dressed levels detuned by more than Ω |
+| \|11⟩ | 5.66 MHz = √2 × 4 | \|tg₁⟩ ± \|g₁t⟩ at ±0.097 MHz (0.86 / 0.14) | √2-enhanced 2π, almost unblockaded (J(a) ≪ Ω) |
 
 The 0.86/0.14 split for |11⟩ is the recoil phase e^{ikΔx} between the two atoms (kΔx = 0.76
 rad). It puts 14 % of the bright state on the antisymmetric pair state.

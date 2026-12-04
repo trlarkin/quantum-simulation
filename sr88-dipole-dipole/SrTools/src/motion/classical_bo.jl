@@ -26,9 +26,9 @@ const _CBOLayer = Layer{<:InternalModel, ClassicalBO}
 
 _atom_basis(layer) = NLevelBasis(nlevels(layer.internal))
 _configs(layer) = [(a, b) for a in levels(layer.internal) for b in levels(layer.internal)]
-_label(c) = string(c[1], c[2])
-const _COMP = ((Symbol("0"), Symbol("0")), (Symbol("0"), Symbol("1")),
-               (Symbol("1"), Symbol("0")), (Symbol("1"), Symbol("1")))
+_label(c) = config_label(c[1], c[2])
+const _COMP = ((:g0, :g0), (:g0, :g1),
+               (:g1, :g0), (:g1, :g1))
 
 function hilbert_space(layer::_CBOLayer, protocol::GateProtocol)
     protocol.nsites == 2 || notimplemented(:hilbert_space_nsites, protocol.nsites)
@@ -125,7 +125,7 @@ represent(layer::_CBOLayer, protocol::GateProtocol, ls::LevelShifts, t) =
 function _level_index(layer, m)
     i = findfirst(==(m), levels(layer.internal))
     i === nothing && throw(ArgumentError("level $m is not in the layer's internal model " *
-        "$(levels(layer.internal)); use e.g. InternalLevels([:0, :1, :$m])"))
+        "$(levels(layer.internal)); use e.g. InternalLevels([:g0, :g1, :$m])"))
     return i
 end
 

@@ -10,10 +10,10 @@ Required:
   when the atom is in `level` (used for classical paths, drawing and harmonic expansion).
 
 Optional:
-- `trap_levels(trap)`: levels the trap distinguishes (default `[:0, :1]`).
+- `trap_levels(trap)`: levels the trap distinguishes (default `[:g0, :g1]`).
 """
 abstract type AbstractTrap <: AbstractPiece end
 
 potential(trap::AbstractTrap, level::Symbol, R, t) = notimplemented(:potential, trap, level, R, t)
 minima(trap::AbstractTrap, level::Symbol, site::Int, t) = notimplemented(:minima, trap, level, site, t)
-trap_levels(::AbstractTrap) = [Symbol("0"), Symbol("1")]
+trap_levels(::AbstractTrap) = [:g0, :g1]

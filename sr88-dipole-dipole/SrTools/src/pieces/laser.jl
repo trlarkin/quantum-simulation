@@ -7,7 +7,7 @@ Required:
 - `rabi(laser, t)`: complex Rabi frequency Ω₀(t) e^{iφ(t)} at the beam centre.
 - `detuning(laser, t)`: Δ(t).
 - `couplings(laser)`: vector of `(lower, upper, weight)` transitions the laser drives,
-  e.g. `[(:1, :e, 1.0)]`. `weight` scales Ω for that transition (e.g. a Clebsch–Gordan factor).
+  e.g. `[(:g1, :e, 1.0)]`. `weight` scales Ω for that transition (e.g. a Clebsch–Gordan factor).
 
 Optional:
 - `wavevector(laser)`: k along the atom axis (default 0, no recoil).

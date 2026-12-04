@@ -3,7 +3,7 @@
 # and a 1/r³ interaction acts only in the configuration |10⟩.
 using SrTools
 
-const L0, L1 = Symbol("0"), Symbol("1")
+const L0, L1 = :g0, :g1
 
 struct ToyTrap <: AbstractTrap
     V0::Float64       # depth

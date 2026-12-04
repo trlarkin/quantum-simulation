@@ -7,13 +7,13 @@
 
 using SrTools
 
-const L0, L1, LE = Symbol("0"), Symbol("1"), :e
+const L0, L1, LE = :g0, :g1, :e
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 1. Spin-dependent sine-wave (lin-θ-lin style) lattice
 # ─────────────────────────────────────────────────────────────────────────────
 """
-    SpinDependentSineTrap(; V0, a = 1.0, θ, excited_follows = :1)
+    SpinDependentSineTrap(; V0, a = 1.0, θ, excited_follows = :g1)
 
 Two sinusoidal lattices, one per qubit state, that slide in opposite directions as the
 polarisation angle θ(t) is turned (lin-θ-lin):
@@ -111,7 +111,7 @@ SrTools.wavevector(l::ManifoldLaser) = l.k
 V̂_dd = Σ_{(a,b)} C3_{ab} / |R̂₁ − R̂₂|³ |ab⟩⟨ab|, one coefficient per two-atom
 configuration. Positive C3 is repulsive.
 
-`magnetic_C3(C; m = Dict(:0 => -2, :1 => +2))` builds C3_{ab} = C m_a m_b / 4, the sign
+`magnetic_C3(C; m = Dict(:g0 => -2, :g1 => +2))` builds C3_{ab} = C m_a m_b / 4, the sign
 structure of two magnetic dipoles μ ∝ m along a common quantisation axis
 (the geometric factor 1 − 3cos²ϑ is absorbed into C).
 """

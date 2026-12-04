@@ -1,5 +1,5 @@
 """
-    HarmonicLatticeTrapLossless(; mass, ω, centers, levels = [:0, :1])
+    HarmonicLatticeTrapLossless(; mass, ω, centers, levels = [:g0, :g1])
 
 A row of harmonic wells, one per site and internal level, with no loss. Level `m` sees
 
@@ -26,7 +26,7 @@ struct HarmonicLatticeTrapLossless{W, C} <: AbstractTrap
 end
 
 function HarmonicLatticeTrapLossless(; mass::Real, ω, centers,
-                                     levels = [Symbol("0"), Symbol("1")])
+                                     levels = [:g0, :g1])
     c = centers isa AbstractDict ? Dict{Tuple{Int,Symbol},Any}(centers) : centers
     return HarmonicLatticeTrapLossless(float(mass), ω, c, collect(Symbol, levels))
 end

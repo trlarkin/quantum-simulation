@@ -7,7 +7,7 @@ include(joinpath(@__DIR__, "..", "extending", "custom_pieces.jl"))   # ManifoldL
 include(joinpath(@__DIR__, "sr88_physics.jl"))
 img(name) = joinpath(@__DIR__, "img", name)
 
-const RED = [Symbol("0"), Symbol("1"), :e, :f]
+const RED = [:g0, :g1, :t, :f]
 p, info = sr88_gate(; levels = RED, nsave = 121)
 classical = Layer(InternalLevels(RED), ClassicalBO(); name = :classical)
 # rmin = 10 nm: the 1/R³ exchange is capped where the two packets touch (contact region,

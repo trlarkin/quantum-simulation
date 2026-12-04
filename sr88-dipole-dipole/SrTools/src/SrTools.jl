@@ -54,7 +54,7 @@ export KineticEnergy, LevelShifts, level_shift
 export PinnedTrapLossless, HarmonicLatticeTrapLossless, EntanglingLaserLossless, trap_frequency
 
 # internal levels, motion, environment, layers
-export InternalModel, QubitOnly, InternalLevels, levels, nlevels, computational_labels
+export InternalModel, QubitOnly, InternalLevels, levels, nlevels, computational_labels, config_label, config_levels
 export MotionalRep, ClassicalBO, QuantumHarmonic, QuantumGrid, motional_ground_state
 export atom_position, mean_position, motional_density, internal_populations, amplitude
 export Environment, Closed, Lindblad, ShotAveraged

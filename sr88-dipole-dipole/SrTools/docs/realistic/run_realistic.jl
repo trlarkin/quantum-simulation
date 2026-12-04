@@ -8,12 +8,12 @@ img(name) = joinpath(@__DIR__, "img", name)
 mkpath(joinpath(@__DIR__, "img"))
 FULL = get(ENV, "FULL", "true") == "true"
 
-const RED = [Symbol("0"), Symbol("1"), :e, :f]
+const RED = [:g0, :g1, :t, :f]
 classical(lv; name = :classical) = Layer(InternalLevels(lv), ClassicalBO(); name)
 
 """
 Γ ∫ (number of atoms in ³D₃) dt over the pulse, for each input: the estimated
-spontaneous-emission error (³D₃ m=+3 decays only to |1⟩, but the photon still carries
+spontaneous-emission error (³D₃ m=+3 decays only to |g₁⟩, but the photon still carries
 away which-path information). Population left in ³D₃ after the pulse shows up as leakage.
 """
 function decay_error(traj, info)
@@ -21,7 +21,7 @@ function decay_error(traj, info)
         n = map(eachindex(traj.t)) do i
             pops = internal_populations(traj.layer.motion, traj.layer, traj.protocol,
                                         traj.states[k][i], traj.t[i])
-            sum(v * count(c -> is_D3(Symbol(c)), collect(lab)) for (lab, v) in pops)
+            sum(v * count(is_D3, config_levels(lab, levels(traj.layer.internal))) for (lab, v) in pops)
         end
         Γ_D3 * sum((n[i] + n[i+1]) / 2 * (traj.t[i+1] - traj.t[i]) for i in 1:length(n)-1
                    if info.t0 - 1e-9 <= traj.t[i] && traj.t[i+1] <= info.t0 + info.τ + 1e-9; init = 0.0)
@@ -32,7 +32,7 @@ end
 p, info = sr88_gate(; levels = RED)
 @printf("a = %.1f nm, θmax = %.3fπ, ω/2π = %.1f kHz, x₀ = %.1f nm, T = %.1f µs\n",
         1e3info.a, info.θmax / π, 1e3info.ω / 2π, 1e3info.x0, info.T)
-@printf("C₃(stretched)/2π = %.3f kHz·µm³, d = %.2f D, |J(e0↔1f)|/2π at dmin = %.2f MHz, at a: |J(e1↔1e)|/2π = %.3f MHz\n",
+@printf("C₃(stretched)/2π = %.3f kHz·µm³, d = %.2f D, |J(t0↔1f)|/2π at dmin = %.2f MHz, at a: |J(t1↔1t)|/2π = %.3f MHz\n",
         1e3C3_stretched() / 2π, dipole_debye(), C3_stretched() / sqrt(15) / 0.05^3 / 2π,
         C3_stretched() / info.a^3 / 2π)
 L = classical(RED)
@@ -49,7 +49,7 @@ if FULL
     row("classical, all 12 levels", rF, decay_error(trajF, infoF))
 end
 
-# ── 1b. why the full model blocks |10⟩ poorly: the |e0⟩ exchange manifold ──
+# ── 1b. why the full model blocks |10⟩ poorly: the |t0⟩ exchange manifold ──
 "Eigenvalues (MHz) of the exchange + Zeeman Hamiltonian in the manifold connected to `start`, with weight on it."
 function manifold(start; R = 0.05, B = 5.0)
     x, zf = SrDipoleExchange(), zeeman_frame(B)
@@ -71,8 +71,8 @@ function manifold(start; R = 0.05, B = 5.0)
     E = eigen(Hermitian(H)); k = findfirst(==(start), cs)
     return cs, [(E.values[n] / 2π, abs2(E.vectors[k, n])) for n in eachindex(E.values) if abs2(E.vectors[k, n]) > 0.01]
 end
-for (lab, st, R) in (("|e0⟩ (input |10⟩, d_min = 50 nm)", (:e, Symbol("0")), 0.05),
-                     ("|e1⟩ (input |11⟩, R = a)", (:e, Symbol("1")), info.a))
+for (lab, st, R) in (("|t0⟩ (input |10⟩, d_min = 50 nm)", (:t, :g0), 0.05),
+                     ("|t1⟩ (input |11⟩, R = a)", (:t, :g1), info.a))
     cs, ev = manifold(st; R)
     println("\n$lab couples to ", join(string.(first.(cs), last.(cs)), ", "), "; eigenvalues/2π with its weight:")
     for (E, w) in ev; @printf("   %8.3f MHz   %.3f\n", E, w); end

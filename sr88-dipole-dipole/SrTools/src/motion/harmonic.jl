@@ -51,8 +51,8 @@ function _compute_frame(layer::_QHLayer, protocol, s::Int)
         ω0 = trap_frequency(trap, 0.0)
     end
     if ω0 === nothing
-        c = minima(trap, Symbol("0"), s, 0.0); h = 1e-4 * max(abs(c), 1.0)
-        V(x) = real(potential(trap, Symbol("0"), x, 0.0))
+        c = minima(trap, :g0, s, 0.0); h = 1e-4 * max(abs(c), 1.0)
+        V(x) = real(potential(trap, :g0, x, 0.0))
         ω0 = sqrt(max((V(c + h) - 2V(c) + V(c - h)) / h^2, eps()) / M)
     end
     x0 = sqrt(1 / (2M * ω0))

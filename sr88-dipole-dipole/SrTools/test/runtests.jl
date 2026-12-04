@@ -72,7 +72,7 @@ end
     # observers and scene context work without a plotting backend
     ctx = scene_context(traj, p.T / 2; input = 3)
     @test ctx.positions[(1, L1)] ≈ 1.35
-    @test ctx.populations["10"] ≈ 1
+    @test ctx.populations["g1g0"] ≈ 1
     @test SrTools.site_population(ctx, 1, L1) ≈ 1
 
     # comparison table
@@ -93,8 +93,8 @@ end
         lay = Layer(withe, ClassicalBO())
         _, tr = simulate(lay, p; tol...)
         pop(k) = SrTools.internal_populations(lay.motion, lay, p, tr.states[k][end], p.T)
-        @test pop(1)["00"] ≈ 1 atol = 1e-6       # |0⟩ is not driven
-        @test pop(2)["0e"] ≈ 1 atol = 1e-6
+        @test pop(1)["g0g0"] ≈ 1 atol = 1e-6       # |0⟩ is not driven
+        @test pop(2)["g0e"] ≈ 1 atol = 1e-6
         @test pop(4)["ee"] ≈ 1 atol = 1e-6       # no interaction piece: independent atoms
         @test_throws ArgumentError simulate(Layer(QubitOnly(), ClassicalBO()), p)  # :e missing
     end
@@ -129,7 +129,7 @@ end
         pinned = PinnedTrapLossless([0.0, 10.0]; levels = lv)
         trap = HarmonicLatticeTrapLossless(mass = M, ω = ω, centers = statics, levels = lv)
         excited(lay, p) = (tr = simulate(lay, p; tol...)[2];
-                           SrTools.internal_populations(lay.motion, lay, p, tr.states[2][end], p.T)["0e"])
+                           SrTools.internal_populations(lay.motion, lay, p, tr.states[2][end], p.T)["g0e"])
         q = Layer(withe, QuantumHarmonic(8))
         pc = GateProtocol([pinned, EntanglingLaserLossless(Ω = 1.0)]; T = π, tsave = [0.0, π])
         pq(k) = GateProtocol([trap, KineticEnergy(M), EntanglingLaserLossless(Ω = 1.0, k = k)]; T = π,
@@ -223,7 +223,7 @@ end
     pk(k) = GateProtocol([trap2, KineticEnergy(M), EntanglingLaserLossless(Ω = 1.0, k = k)]; T = π,
                          tsave = [0.0, π])
     exc(lay, k) = (q = pk(k); tr = simulate(lay, q; (lay.motion isa QuantumGrid ? (dt = 0.005,) : tol)...)[2];
-                   SrTools.internal_populations(lay.motion, lay, q, tr.states[2][end], π)["0e"])
+                   SrTools.internal_populations(lay.motion, lay, q, tr.states[2][end], π)["g0e"])
     for k in (0.0, 0.8)
         @test exc(Layer(InternalLevels(lv), QuantumGrid()), k) ≈ exc(Layer(InternalLevels(lv), QuantumHarmonic(14)), k) atol = 1e-4
     end
@@ -242,10 +242,21 @@ end
     @test abs(mod(gp.φc[end] + π, 2π) - π) < 1e-6         # no interaction: no conditional phase
     v = two_level_view(L, p, 2, 1.0)
     @test v.Ω ≈ 1.0
-    @test v.labels[argmax(abs2.(v.bright))] == "0e"
+    @test v.labels[argmax(abs2.(v.bright))] == "g0e"
     @test only(v.levels).Δ ≈ 0 atol = 1e-12
     v4 = two_level_view(L, p, 4, 1.0)
     @test v4.Ω ≈ sqrt(2)                                 # |11⟩ → (|e1⟩ + |1e⟩)/√2
     x, y, z = bloch_vector(tr, 2, 21, v.bright)           # half way: |0e⟩, south pole
     @test z ≈ -1 atol = 1e-6
+end
+
+@testset "configuration labels with multi-character level names" begin
+    @test config_label(:g1, :f) == "g1f"
+    @test config_levels("e1a", [:g0, :g1, :e1, :a]) == (:e1, :a)
+    @test_throws ArgumentError config_levels("abc", [:a, :ab, :bc, :c])   # (a, bc) or (ab, c)
+    L = Layer(InternalLevels([:g0, :g1, :e0, :e1]), ClassicalBO())
+    p = GateProtocol([PinnedTrapLossless([0.0, 5.0]; levels = levels(L.internal))]; T = 1.0)
+    pops = internal_populations(L.motion, L, p, computational_embedding(L, p, 3), 0.0)
+    @test pops["g1g0"] ≈ 1
+    @test haskey(pops, "e0e1") && length(pops) == 16
 end

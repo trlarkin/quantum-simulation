@@ -40,7 +40,7 @@ end
 
 # ╔═╡ 64f52784-de5b-435b-987f-186e9b64d32d
 begin
-	const L0, L1, LE = Symbol("0"), Symbol("1"), :e   # level names (:0 is not a valid literal)
+	const L0, L1, LE = :g0, :g1, :e   # level names
 end
 
 # ╔═╡ 54847abf-ab53-41f0-b5ea-04e1c89a96d1

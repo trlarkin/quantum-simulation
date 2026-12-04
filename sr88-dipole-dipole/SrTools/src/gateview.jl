@@ -66,7 +66,7 @@ value for quantum layers):
 
 - `Ω`: effective Rabi frequency 2‖(1 − |k⟩⟨k|) Ĥ_laser |k⟩‖ (0 when the laser is off).
 - `bright`: the state the laser couples |k⟩ to, (1 − |k⟩⟨k|)Ĥ_laser|k⟩ normalised, as a
-  vector over `labels` (configurations like "e0").
+  vector over `labels` (configurations like "g1f", see `config_label`).
 - `levels`: the dressed levels the bright state spreads over once the laser-free
   Ĥ₀ (traps, level shifts, interactions) is diagonalised in the manifold connected to it:
   a vector of `(; Δ, w, main)`, Δ = E_n − E_k (the detuning the laser sees), w the weight
@@ -83,7 +83,7 @@ function two_level_view(layer::Layer, protocol::GateProtocol, k::Int, t; bright 
     H0 = Matrix(hamiltonian(Lc, without(protocol, AbstractLaser), t).data)
     HL = H - H0
     n = nlevels(layer.internal)
-    labels = [string(levels(layer.internal)[mod1(i, n)], levels(layer.internal)[cld(i, n)]) for i in 1:n^2]
+    labels = [config_label(levels(layer.internal)[mod1(i, n)], levels(layer.internal)[cld(i, n)]) for i in 1:n^2]
     ik = _cidx(Lc, _COMP[k])
     vk = zeros(ComplexF64, n^2); vk[ik] = 1
     v = HL * vk; v[ik] = 0

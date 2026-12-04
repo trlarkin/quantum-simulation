@@ -11,7 +11,7 @@ Required:
 
 Optional (off-diagonal, e.g. resonant dipole–dipole exchange |e g⟩ ↔ |g e⟩):
 - `interaction_couplings(int)`: vector of `(from, to)` configuration pairs, e.g.
-  `[((:e, Symbol("0")), (Symbol("1"), :f))]`. Default: none.
+  `[((:e, :g0), (:g1, :f))]`. Default: none.
 - `coupling_energy(int, from, to, R₁, R₂)`: ⟨to|V̂|from⟩ at positions R₁, R₂ (may be
   complex). The Hermitian conjugate is added for you, so list each pair once.
 

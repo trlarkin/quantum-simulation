@@ -105,7 +105,7 @@ $$
 
 **Layers** (`Layer`): the approximation. A layer is a choice of
 
-- internal levels: `QubitOnly()` = {\|0⟩, \|1⟩}, or `InternalLevels([:0, :1, :e])`;
+- internal levels: `QubitOnly()` = {\|0⟩, \|1⟩}, or `InternalLevels([:g0, :g1, :e])`;
 - motional representation: `ClassicalBO()` (positions are numbers on prescribed paths,
   Born–Oppenheimer) or `QuantumHarmonic(nmax)` (R̂ and P̂ are operators in a Fock basis
   per atom);
@@ -195,8 +195,7 @@ SrTools.minima(trap::SpinDependentSineTrap, m::Symbol, site::Int, t) =
 SrTools.trap_levels(trap::SpinDependentSineTrap) = [L0, L1, LE]
 ```
 
-(`L0`, `L1`, `LE` are just `Symbol("0")`, `Symbol("1")` and `:e`; Julia can't write
-`:0` as a symbol literal.)
+(`L0`, `L1`, `LE` are just `:g0`, `:g1` and `:e`.)
 
 ### What each function is used for
 
@@ -288,7 +287,7 @@ SrTools.wavevector(l::ManifoldLaser) = l.k
 Notes:
 
 - **The excited levels must exist in the layer.** Use
-  `InternalLevels([:0, :1, :e])`; with `QubitOnly()` SrTools throws an `ArgumentError`
+  `InternalLevels([:g0, :g1, :e])`; with `QubitOnly()` SrTools throws an `ArgumentError`
   telling you to add `:e`.
 - **Where a classical atom sees the laser.** In `ClassicalBO` each internal level has
   its own path, so when \|g⟩ and \|e⟩ sit in different wells the code needs a single
@@ -710,12 +709,12 @@ Troubleshooting:
 | symptom | cause and fix |
 |---|---|
 | `SrTools interface 'potential' is not implemented for (MyTrap, …)` | a required function is missing or its signature does not match (e.g. `site::Int`, `m::Symbol`) |
-| `ArgumentError: level e is not in the layer's internal model` | the laser drives a level the layer does not keep: use `InternalLevels([:0, :1, :e])` |
+| `ArgumentError: level e is not in the layer's internal model` | the laser drives a level the layer does not keep: use `InternalLevels([:g0, :g1, :e])` |
 | `QuantumHarmonic needs a KineticEnergy piece` | add `KineticEnergy(M)` to the protocol |
 | quantum results change with `nmax` | the Fock basis is too small for the transport distance; rule of thumb: displacement ≲ x₀√nmax. Check convergence by increasing `nmax` |
 | quantum run is slow | use `method = :expm, dt = …`; keep `nmax` modest; fewer `tsave` points do not help `:ode` but do not hurt `:expm` |
 | leakage ≈ 1e-6 in a classical run with `:ode` | solver tolerance; tighten `reltol`/`abstol` or use `:expm` |
-| level labels in plots look wrong | level names must be single characters (`:0`, `:1`, `:e`), because two-atom configurations are labelled by joining them |
+| level labels in plots look wrong | two-atom configurations are labelled by joining the two level names (`"g1e"`), so no level name may be another one plus a suffix that is also a level (e.g. `:a`, `:ab`, `:bc`, `:c` together: "abc" splits two ways); SrTools throws an `ArgumentError` when that happens |
 
 ---
 

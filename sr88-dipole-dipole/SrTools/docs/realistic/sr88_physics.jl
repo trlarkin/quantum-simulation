@@ -1,6 +1,6 @@
 # Realistic ⁸⁸Sr pieces for the dipole–dipole CZ gate, in physical units.
 #
-#   qubit        |0⟩ = 5s5p ³P₂ m = −2,  |1⟩ = ³P₂ m = +2
+#   qubit        |g₀⟩ = 5s5p ³P₂ m = −2,  |g₁⟩ = ³P₂ m = +2
 #   trap         spin-dependent lin-θ-lin lattice near the ³P₂ → 5s6s ³S₁ line (707.2 nm)
 #   interaction  ³P₂ ↔ 5s4d ³D₃ at 2.923 µm (Γ = 2π × 57 kHz, d = 5.34 D): resonant
 #                dipole–dipole exchange, plus the (weak) ³P₂–³P₂ magnetic dipole–dipole
@@ -9,8 +9,8 @@
 # (2π × 1 MHz = 2π rad/µs). Quantization axis z = lattice axis = atom axis = B field.
 #
 # Level labels (single characters, as SrTools' scene helpers expect):
-#   ³P₂:  m = −2 :0   −1 :a   0 :b   +1 :c   +2 :1
-#   ³D₃:  m = −3 :r   −2 :s   −1 :f   0 :u   +1 :v   +2 :w   +3 :e
+#   ³P₂:  m = −2 :g0   −1 :a   0 :b   +1 :c   +2 :g1
+#   ³D₃:  m = −3 :r   −2 :e0  −1 :f   0 :u   +1 :v   +2 :e1  +3 :t
 using SrTools, LinearAlgebra
 
 # ───────────────────────────── constants ─────────────────────────────
@@ -46,9 +46,9 @@ dipole_debye(Γ = Γ_D3, λ = λ_DD) =
 C3_magnetic(g = g_P2) = μ0_4π * (g * μB_SI)^2 / ħ_SI * 1e-6 * 1e18
 
 # ───────────────────────────── angular momentum ─────────────────────────────
-const P2_LABELS = Dict(-2 => Symbol("0"), -1 => :a, 0 => :b, 1 => :c, 2 => Symbol("1"))
-const D3_LABELS = Dict(-3 => :r, -2 => :s, -1 => :f, 0 => :u, 1 => :v, 2 => :w, 3 => :e)
-const ALL_LEVELS = [Symbol("0"), Symbol("1"), :a, :b, :c, :r, :s, :f, :u, :v, :w, :e]
+const P2_LABELS = Dict(-2 => :g0, -1 => :a, 0 => :b, 1 => :c, 2 => :g1)
+const D3_LABELS = Dict(-3 => :r, -2 => :e0, -1 => :f, 0 => :u, 1 => :v, 2 => :e1, 3 => :t)
+const ALL_LEVELS = [:g0, :g1, :a, :b, :c, :r, :e0, :f, :u, :v, :e1, :t]
 
 "(J, m) of a level label: J = 2 for ³P₂, 3 for ³D₃."
 function quantum_numbers(l::Symbol)
@@ -120,8 +120,8 @@ V_m(R) = −V₀ [w₊(m) cos²(kR + θ/2) + w₋(m) cos²(kR − θ/2)] / w_max
 
 m = −2 only sees σ⁺ and m = +2 only σ⁻ (³S₁ has no |m| = 3), so the qubit lattices are
 perfectly spin-dependent. The ³D₃ polarisability near 707 nm is not modelled: a ³D₃
-level m follows the ³P₂ level m − 1 it is excited from by the σ⁺ laser (so |e⟩ = m=+3
-rides with |1⟩). Change `D3_parent` to test other assumptions. Lossless: photon
+level m follows the ³P₂ level m − 1 it is excited from by the σ⁺ laser (so |t⟩ = m=+3
+rides with |g₁⟩). Change `D3_parent` to test other assumptions. Lossless: photon
 scattering from the near-resonant light is not included.
 """
 struct Sr3S1Lattice{F} <: AbstractTrap
@@ -168,7 +168,7 @@ lattice_ω(V0, λ = 0.708; M = M_Sr) = 2sqrt(V0 * (2π / λ)^2 / (2M))
     zeeman_frame(B_G) -> LevelShifts
 
 Zeeman energies in the frame that removes g_P m μ_B B from every ³P₂ level and makes
-the σ⁺ laser resonant on |1⟩ → |e⟩: ³P₂ levels get 0, ³D₃ level m gets
+the σ⁺ laser resonant on |g₁⟩ → |t⟩: ³P₂ levels get 0, ³D₃ level m gets
 δ_m = (g_D − g_P)(m − 3) μ_B B = (3 − m) μ_B B / 6. Both the laser (ΔM = +1, one
 excitation) and the dipole–dipole exchange (ΔM = 0) stay time independent in it.
 """
@@ -178,9 +178,9 @@ zeeman_frame(B_G) = LevelShifts(Dict{Symbol,Any}(l => (g_D3 - g_P2) * (quantum_n
 """
     sr_3D3_laser(; Ω, k = 2π/λ_DD, levels = ALL_LEVELS)
 
-σ⁺ beam along z at 2.923 µm, resonant on |1⟩ = ³P₂ m=+2 → |e⟩ = ³D₃ m=+3. It also drives
+σ⁺ beam along z at 2.923 µm, resonant on |g₁⟩ = ³P₂ m=+2 → |t⟩ = ³D₃ m=+3. It also drives
 every other ³P₂ m → ³D₃ m+1 with Clebsch–Gordan weight ⟨2 m;1 1|3 m+1⟩ (1 for the
-stretched line, 1/√15 for |0⟩ → |f⟩); their detunings come from `zeeman_frame`.
+stretched line, 1/√15 for |g₀⟩ → |f⟩); their detunings come from `zeeman_frame`.
 """
 function sr_3D3_laser(; Ω, k = 2π / λ_DD, levels = ALL_LEVELS)
     w = Dict{Tuple{Symbol,Symbol},Float64}()
@@ -200,7 +200,7 @@ Resonant ³P₂–³D₃ electric dipole–dipole interaction for two atoms on t
 V̂ = (C₃/R³)[d̂₁·d̂₂ − 3d̂₁ᶻd̂₂ᶻ], with every Clebsch–Gordan factor computed from
 `dd_matrix`, in the rotating-wave approximation: only terms that keep the number of
 ³D₃ excitations (|g e⟩ ↔ |e g⟩) are kept, since |g g⟩ ↔ |e e⟩ is off resonant by 2ω₀
-(2 × 103 THz). Only off-diagonal (exchange) terms exist (no permanent dipoles), e.g. |e 0⟩ ↔ |1 f⟩ with |⟨1f|V̂|e0⟩| = (C₃/R³)/√15 and
+(2 × 103 THz). Only off-diagonal (exchange) terms exist (no permanent dipoles), e.g. |tg₀⟩ ↔ |g₁f⟩ with |⟨g₁f|V̂|tg₀⟩| = (C₃/R³)/√15 and
 |e 1⟩ ↔ |1 e⟩ with C₃/R³. Truncating `levels` drops couplings that leave the set.
 """
 struct SrDipoleExchange <: AbstractInteraction
@@ -235,7 +235,7 @@ SrTools.coupling_energy(x::SrDipoleExchange, from, to, R1, R2) =
 
 Diagonal (Ising) part of the ³P₂–³P₂ magnetic dipole–dipole interaction on the z axis,
 V = −2 (μ₀/4π)(g μ_B)² m₁ m₂ / R³ (flip-flop terms are left out). Weak: ≈ 2π × 0.1 kHz
-at 100 nm for |0⟩|1⟩, but it acts for the whole transport.
+at 100 nm for |g₀⟩|g₁⟩, but it acts for the whole transport.
 """
 struct SrMagneticDipole <: AbstractInteraction
     C::Dict{Tuple{Symbol,Symbol},Float64}
@@ -256,7 +256,7 @@ Defaults (all physical):
 - lattice λ = 708 nm (≈ 1 THz red of ³P₂ → ³S₁), a = 354 nm, V₀ = h × 10 MHz
   (≈ 0.5 mK; ω = 2π × 425 kHz, x₀ ≈ 12 nm for the stretched states, so the packets stay
   apart at 50 nm; at h × 1 MHz, x₀ ≈ 21 nm and they overlap, see transport_quantum.jl)
-- closest |1⟩₁–|0⟩₂ distance `dmin` = 50 nm: θ_max = π(1 − dmin/a)
+- closest |g₁⟩₁–|g₀⟩₂ distance `dmin` = 50 nm: θ_max = π(1 − dmin/a)
 - transport: θ(t) ramps up in `Tramp` = 40 µs (sin² profile), holds `Thold` = 1 µs,
   ramps down in 40 µs
 - σ⁺ 2.923 µm 2π pulse, sin² envelope of length `τ` = 0.5 µs (peak Ω = 2π × 4 MHz),

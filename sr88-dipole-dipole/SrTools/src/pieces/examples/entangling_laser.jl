@@ -1,5 +1,5 @@
 """
-    EntanglingLaserLossless(; Ω, Δ = 0, φ = 0, k = 0, couplings = [(:1, :e, 1.0)], waist = Inf)
+    EntanglingLaserLossless(; Ω, Δ = 0, φ = 0, k = 0, couplings = [(:g1, :e, 1.0)], waist = Inf)
 
 Entangling laser coupling the ground (qubit) manifold to an excited manifold, with no
 loss from the excited states (no decay, no scattering). Per atom, ħ = 1:
@@ -14,7 +14,7 @@ loss from the excited states (no decay, no scattering). Per atom, ħ = 1:
   u(R) = exp(−(R − x0)²/waist²).
 
 The excited levels must be part of the layer's internal model, e.g.
-`InternalLevels([:0, :1, :e])`.
+`InternalLevels([:g0, :g1, :e])`.
 """
 struct EntanglingLaserLossless{O, D, P} <: AbstractLaser
     Ω::O
@@ -27,7 +27,7 @@ struct EntanglingLaserLossless{O, D, P} <: AbstractLaser
 end
 
 function EntanglingLaserLossless(; Ω, Δ = 0.0, φ = 0.0, k::Real = 0.0,
-                                 couplings = [(Symbol("1"), :e, 1.0)],
+                                 couplings = [(:g1, :e, 1.0)],
                                  waist::Real = Inf, x0::Real = 0.0)
     cs = [(Symbol(c[1]), Symbol(c[2]), float(length(c) ≥ 3 ? c[3] : 1.0)) for c in couplings]
     return EntanglingLaserLossless(Ω, Δ, φ, float(k), cs, float(waist), float(x0))

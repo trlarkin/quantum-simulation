@@ -9,7 +9,8 @@
 What every piece is told when it draws itself at time `t`, independent of the layer:
 
 - `positions[(site, level)]`: R_m(t) (classical) or ⟨R̂⟩ (quantum).
-- `populations`: two-atom internal populations, e.g. `"01" => 0.5`.
+- `populations`: two-atom internal populations, e.g. `"g0g1" => 0.5` (`config_label`).
+- `levels`: the layer's internal levels.
 - `densities[(site, level)]`: |χ(x)|² on `xs` for quantum reps, `nothing` for classical.
 """
 struct SceneContext
@@ -20,6 +21,7 @@ struct SceneContext
     densities::Union{Nothing, Dict{Tuple{Int,Symbol}, Vector{Float64}}}
     xs::Vector{Float64}
     protocol::GateProtocol
+    levels::Vector{Symbol}
 end
 
 # levels to show: those the layer keeps (and, if there is a trap, that it distinguishes)
@@ -52,18 +54,16 @@ function scene_context(traj::Trajectory, t::Real; input::Int = 1, xs = nothing, 
         Dict{Tuple{Int,Symbol},Vector{Float64}}((s, m) => motional_density(rep, layer, p, ψ, traj.t[i], s, m, xs)
                                                 for s in 1:p.nsites for m in lv)
     pops = internal_populations(rep, layer, p, ψ, traj.t[i])
-    return SceneContext(traj.t[i], input, pos, pops, dens, xs, p)
+    return SceneContext(traj.t[i], input, pos, pops, dens, xs, p, levels(layer.internal))
 end
 
 """
     site_population(ctx, site, level)
 
-Population of `site` being in `level`, summed over the other atom. Assumes level
-labels are single characters, so a two-atom configuration is a 2-character string.
+Population of `site` being in `level`, summed over the other atom.
 """
 function site_population(ctx::SceneContext, site::Int, level::Symbol)
-    s = string(level)
-    return sum((v for (k, v) in ctx.populations if string(k[site]) == s); init = 0.0)
+    return sum((v for (k, v) in ctx.populations if config_levels(k, ctx.levels)[site] == level); init = 0.0)
 end
 
 """

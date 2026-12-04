@@ -4,7 +4,7 @@
 using SrTools, QuantumOptics, LinearAlgebra, Printf
 include(joinpath(@__DIR__, "..", "extending", "custom_pieces.jl"))
 include(joinpath(@__DIR__, "sr88_physics.jl"))
-const RED = [Symbol("0"), Symbol("1"), :e, :f]
+const RED = [:g0, :g1, :t, :f]
 function hold_protocol(; dmin = 0.05, τ = 0.5, B = 5.0, V0 = 2π * 10, λ = 0.708)
     a = λ / 2; θmax = π * (1 - dmin / a); t0 = 0.05; T = τ + 0.1
     Ω(t) = t0 <= t <= t0 + τ ? (4π / τ) * sin(π * (t - t0) / τ)^2 : 0.0
@@ -19,8 +19,8 @@ for (dt, rmin) in ((0.002, 0.010), (0.001, 0.010), (0.0005, 0.010), (0.0005, 0.0
     q = Layer(InternalLevels(RED), QuantumGrid(; rmin); name = :q)
     t = @elapsed (global r, trj; (r, trj) = simulate(q, p; dt))
     pops = internal_populations(q.motion, q, p, trj.states[3][end], p.T)
-    @printf("dt = %.4f rmin = %.0f nm: F = %.5f φc = %.4f  |10⟩ kept %.4f, internal 10 = %.4f e0 = %.4f 1f = %.4f (%.0f s)\n",
-            dt, 1e3rmin, fidelity(r), conditional_phase(r), sum(abs2, r.M[:, 3]), pops["10"], pops["e0"], pops["1f"], t)
+    @printf("dt = %.4f rmin = %.0f nm: F = %.5f φc = %.4f  |10⟩ kept %.4f, internal g1g0 = %.4f tg0 = %.4f g1f = %.4f (%.0f s)\n",
+            dt, 1e3rmin, fidelity(r), conditional_phase(r), sum(abs2, r.M[:, 3]), pops["g1g0"], pops["tg0"], pops["g1f"], t)
 end
 
 q5 = Layer(InternalLevels(RED), QuantumGrid(; rmin = 0.010, points_per_x0 = 5); name = :q)
@@ -31,7 +31,7 @@ g1, g2 = SrTools._grid(q5, p, 1), SrTools._grid(q5, p, 2)
 A = reshape(trj.states[3][end].data, 4, 4, g1.N, g2.N)
 A0 = reshape(trj.states[3][1].data, 4, 4, g1.N, g2.N)
 edges = 0.0:0.010:0.110
-println("| R (nm) | P(R) initial | fraction left in e0+1f |")
+println("| R (nm) | P(R) initial | fraction left in tg0+g1f |")
 for i in 1:length(edges)-1
     num = 0.0; den = 0.0; p0 = 0.0
     for j1 in 1:g1.N, j2 in 1:g2.N

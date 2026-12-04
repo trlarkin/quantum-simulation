@@ -30,7 +30,7 @@ atom_position(rep::MotionalRep, layer, protocol, site::Int, level::Symbol, t) =
 """
     internal_populations(rep, layer, protocol, ψ, t) -> Dict{String,Float64}
 
-Population of every two-atom internal configuration (e.g. "01", "0e"), with the
+Population of every two-atom internal configuration (e.g. "g0g1", "g0e"; see `config_label`), with the
 motion traced out. `ψ` is a ket or density matrix in the layer's Hilbert space.
 """
 internal_populations(rep::MotionalRep, layer, protocol, ψ, t) =

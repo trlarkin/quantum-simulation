@@ -70,9 +70,9 @@ println("| V₀/h (MHz) | x₀ (nm) | T_ramp (µs) | branch | 1 − P₀ at hold
 println("|---|---|---|---|---|---|---|---|")
 results = Dict()
 for V0MHz in (1.0, 10.0), Tramp in (10.0, 20.0, 40.0)
-    p, info = sr88_gate(; V0 = 2π * V0MHz, Tramp, levels = [Symbol("0"), Symbol("1"), :e, :f], nsave = 11)
+    p, info = sr88_gate(; V0 = 2π * V0MHz, Tramp, levels = [:g0, :g1, :t, :f], nsave = 11)
     trap = pieces(p)[1]
-    for (site, l) in ((1, Symbol("1")), (2, Symbol("0")))
+    for (site, l) in ((1, :g1), (2, :g0))
         ψh, ψT, g, th = transport(trap, info, site, l)
         eh, nh = excitation(g, trap, l, site, th, ψh, info)
         eT, nT = excitation(g, trap, l, site, info.T, ψT, info)

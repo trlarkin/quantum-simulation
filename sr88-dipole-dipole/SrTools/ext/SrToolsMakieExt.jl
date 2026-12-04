@@ -78,7 +78,7 @@ end
 "Interaction: arrows on each atom, apart for repulsion (V > 0), together for attraction."
 function SrTools.draw!(ax, int::AbstractInteraction, ctx::SceneContext)
     for (a, b) in interacting_levels(int)
-        p = get(ctx.populations, string(a, b), 0.0)
+        p = get(ctx.populations, config_label(a, b), 0.0)
         p > 1e-3 || continue
         haskey(ctx.positions, (1, a)) && haskey(ctx.positions, (2, b)) || continue
         R1 = ctx.positions[(1, a)]; R2 = ctx.positions[(2, b)]
@@ -94,7 +94,7 @@ function SrTools.draw!(ax, int::AbstractInteraction, ctx::SceneContext)
     # off-diagonal (exchange) terms: a purple link between the two atoms, opacity ∝
     # population of the configurations it connects, labelled with |⟨to|V̂|from⟩|
     for (from, to) in interaction_couplings(int)
-        p = get(ctx.populations, string(from...), 0.0) + get(ctx.populations, string(to...), 0.0)
+        p = get(ctx.populations, config_label(from...), 0.0) + get(ctx.populations, config_label(to...), 0.0)
         p > 1e-3 || continue
         all(haskey(ctx.positions, (s, from[s])) for s in 1:2) || continue
         R1, R2 = ctx.positions[(1, from[1])], ctx.positions[(2, from[2])]
