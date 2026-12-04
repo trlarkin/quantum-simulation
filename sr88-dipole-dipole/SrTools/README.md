@@ -7,9 +7,11 @@ Hilbert spaces, states and operators are QuantumOptics.jl objects, and propagati
 uses `QuantumOptics.timeevolution` (Schrödinger for `Closed()`, master equation for
 `Lindblad`).
 
-Status: interfaces, metrics, comparison and plotting are in place; the Sr physics
-(lin-θ-lin trap, entangling laser, dipole–dipole) is not written yet. A toy model in
-`test/toy_model.jl` shows how pieces plug in.
+Status: interfaces, metrics, comparison, plotting, three motional layers (`ClassicalBO`,
+`QuantumHarmonic`, `QuantumGrid`) and the gate companion views are in place. The realistic
+⁸⁸Sr physics (³S₁ lattice, π-light ³P₂ → ³D₃ drive, ³D₃ exchange, Zeeman frame) lives in
+`docs/realistic/sr88_physics.jl`. A toy model in `test/toy_model.jl` shows how pieces plug in.
+The index of every file is in [`../README.md`](../README.md).
 
 ```julia
 using SrTools

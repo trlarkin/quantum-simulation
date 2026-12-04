@@ -1,6 +1,6 @@
 # The realistic ⁸⁸Sr gate with quantum motion (QuantumGrid) next to classical positions.
 #   julia --project=<env with SrTools, QuantumOptics, CairoMakie> docs/realistic/run_quantum.jl
-# 4 internal levels {0, 1, e, f}; the 12-level model does not fit on a two-atom grid
+# 4 internal levels {g0, g1, e0, e1} (π light, box pulse); the 12-level model does not fit on a two-atom grid
 # (144 internal states × 126² grid points). Takes ≈ 15–30 min.
 using SrTools, QuantumOptics, CairoMakie, Printf, LinearAlgebra
 include(joinpath(@__DIR__, "..", "extending", "custom_pieces.jl"))   # ManifoldLaser
