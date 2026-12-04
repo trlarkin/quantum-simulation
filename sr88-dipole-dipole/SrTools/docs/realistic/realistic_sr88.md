@@ -7,9 +7,14 @@ rebuilt with physical ⁸⁸Sr numbers instead of dimensionless toy values. Ever
 [`transport_quantum.jl`](transport_quantum.jl) (one-atom check of the transport) and
 [`run_quantum.jl`](run_quantum.jl) (the whole gate with two-atom quantum motion).
 
-**Short version.** The gate uses **π light**: one 2.923 µm π pulse drives |g₁⟩ → |e₁⟩ and
-|g₀⟩ → |e₀⟩ (same m, Clebsch–Gordan 1/√3 each), and the blockade of the close |g₁⟩₁|g₀⟩₂
-pair comes from the exchange |e₁g₀⟩ ↔ |g₁e₀⟩ with coefficient 2/3.
+**Short version.** The gate uses **π light** at 2.923 µm (the ³P₂ → ³D₃ wavelength): it
+drives |g₁⟩ → |e₁⟩ and |g₀⟩ → |e₀⟩ (same m, Clebsch–Gordan 1/√3 each). The pulse is a
+**box** of Rabi frequency Ω, detuning **Δ = Ω/√3** and length **τ = π√3/Ω**, the same on
+both atoms and both qubit lines (B = 0, so the two lines are degenerate). Then
+√(Ω² + Δ²) τ = 2π: every atom that is free completes one detuned Rabi cycle and comes back
+with a phase i, so a free pair gets i · i = −1. The close |g₁⟩₁|g₀⟩₂ pair (input |10⟩) is
+blockaded by the exchange |e₁g₀⟩ ↔ |g₁e₀⟩ (coefficient −2/3) and stays put, so it gets ≈ +1.
+That is a CZ: φ_c = π.
 
 > **Numbers are being recomputed for π light.** Sections 4–9 still show some numbers and
 > figures from the earlier σ⁺ scheme (|g₁⟩ → |t⟩, blockade |tg₀⟩ ↔ |g₁f⟩); each one is
@@ -20,9 +25,12 @@ pair comes from the exchange |e₁g₀⟩ ↔ |g₁e₀⟩ with coefficient 2/3.
 - The blockade coupling is −(2/3) C₃/R³, 2.6 × the 1/√15 of the σ⁺ scheme: 2π × 23 MHz at
   50 nm. The 12-level model no longer has a near-dark state, so it agrees with the 4-level
   model.
-- The Zeeman effect detunes |g₀⟩ → |e₀⟩ from |g₁⟩ → |e₁⟩ by (2/3) μ_B B. The laser sits on
-  |g₁⟩ → |e₁⟩, so |g₀⟩ is driven off resonance and only picks up a light shift, which is a
-  local Z phase.
+- Defaults Ω = 2π × 2 MHz (τ = 0.433 µs, Δ = 2π × 1.155 MHz), d_min = 50 nm: F = 0.984
+  (4 levels) and 0.985 (12 levels), lossless, classical positions. The error is a residual
+  conditional phase of 0.5 rad: 0.16 rad from the ³P₂–³P₂ magnetic dipole–dipole
+  interaction during the transport and the rest from the light shift of the blockaded pair.
+- For comparison, a resonant sin² 2π pulse (`pulse = :sin2`) at B = −10 G gives F = 0.9996,
+  because there the light shift of the off-resonant |g₀⟩ cancels the blockade phase (§4).
 
 ## 1. Units and constants
 
@@ -71,8 +79,8 @@ Made with manim from [`level_diagrams.py`](level_diagrams.py)
 (`manim -qh -s level_diagrams.py SingleAtomPi`, likewise `PairBlockade` and `AllInputs`).
 
 One atom: π light drives every ³P₂ m → ³D₃ m. The arrows carry ⟨2 m;1 0|3 m⟩. The two qubit
-lines have the same 1/√3, and B (−10 G) puts g₀ → e₀ 9.33 MHz below the laser, which sits on
-g₁ → e₁.
+lines have the same 1/√3. At B = 0 they are degenerate, so one detuned box pulse treats
+|g₀⟩ and |g₁⟩ the same way. (With B ≠ 0, g₀ → e₀ moves by (2/3) μ_B B relative to g₁ → e₁.)
 
 ![single-atom levels, π light](img/levels_single_atom.png)
 
@@ -117,7 +125,9 @@ time-independent in this frame.
 so there is no recoil along the atom axis (k = 0). It drives every ³P₂ m → ³D₃ m with
 weight ⟨2 m;1 0|3 m⟩, normalised so that Ω is the Rabi frequency of |g₁⟩ → |e₁⟩: 1 for both
 qubit lines, √(9/5) ≈ 1.34 for m = 0 and √(8/5) ≈ 1.26 for m = ±1. Δ is an optional laser
-detuning. The pulse is a sin² 2π pulse of length τ, centred in the hold.
+detuning. The default pulse (`pulse = :box`) is a box of height Ω₀ and length
+τ = π√3/Ω₀ with Δ = Ω₀/√3, centred in the hold. `pulse = :sin2` gives a resonant sin² 2π
+pulse of length τ instead.
 
 **`SrDipoleExchange`: uses the new off-diagonal interaction interface.** The operator is
 V̂ = (C₃/R³)[d̂₁·d̂₂ − 3d̂₁ᶻd̂₂ᶻ]. It is built numerically from Wigner–Eckart dipole matrices on
@@ -160,22 +170,43 @@ Defaults:
 - λ = 708 nm, V₀ = h × 10 MHz, so ω = 2π × 426 kHz and x₀ = 11.6 nm;
 - d_min = 50 nm, so θ_max = 0.859π;
 - T_ramp = 40 µs, so T = 81 µs;
-- τ = 0.5 µs, so the peak Ω is 2π × 4 MHz;
-- B = 5 G.
+- box pulse, Ω₀ = 2π × 2 MHz, Δ = Ω₀/√3 = 2π × 1.155 MHz, τ = π√3/Ω₀ = 0.433 µs;
+- B = 0.
 
-How it works: the 2π pulse on |g₁⟩ → |e₁⟩ gives −1 to every |g₁⟩ that is not blockaded.
-Each |g₀⟩ is driven too, but (2/3) μ_B B off resonance, so it only picks up a light shift
-φ_L, which is the same in every input and cancels in φ_c.
+How it works. One atom driven with Ω and detuning Δ oscillates at √(Ω² + Δ²) = 2Ω/√3, so
+after τ = π√3/Ω it has done exactly one cycle and is back in its ground state, with the
+phase −e^{±iΔτ/2} = −e^{±iπ/2} = ∓i (the sign is the sign of Δ). Both qubit states are driven
+the same way, so every atom that is not blockaded picks up the same i:
 
 | input | what happens | phase |
 |---|---|---|
-| \|00⟩ | two light-shifted \|g₀⟩, a apart | 2φ_L |
-| \|01⟩ | atom 2's \|g₁⟩ is far from atom 1's \|g₀⟩: one 2π | π + φ_L |
-| \|10⟩ | atom 1's \|g₁⟩ is d_min from atom 2's \|g₀⟩; \|e₁g₀⟩ ↔ \|g₁e₀⟩ shifts the pair | φ_L + φ_b |
-| \|11⟩ | both \|g₁⟩ are a apart (J = 65 kHz ≪ Ω), so both atoms do 2π | 2π |
+| \|00⟩ | both atoms free (a apart, J = 65 kHz ≪ Ω) | i · i = −1 |
+| \|01⟩ | both atoms free (≈ 2a − d_min apart) | −1 |
+| \|10⟩ | d_min apart: \|e₁g₀⟩ ↔ \|g₁e₀⟩ (J = −2π × 23 MHz ≫ Ω) blockades the single excitation | ≈ +1 (e^{iφ_b}) |
+| \|11⟩ | both atoms free (a apart) | −1 |
 
-So φ_c = φ₀₀ − φ₀₁ − φ₁₀ + φ₁₁ = −π − φ_b: a CZ up to local Z rotations when the
-residual blockade phase φ_b is small.
+So φ_c = φ₀₀ − φ₀₁ − φ₁₀ + φ₁₁ = π − φ_b: a CZ when the residual blockade phase φ_b is
+small. φ_b has two parts: the light shift of the blockaded pair, ≈ (Ω²/2J) τ, and the
+magnetic Ising phase of the close |g₁g₀⟩ pair during the transport (0.16 rad).
+
+Scan (4 levels, classical positions, `run_realistic.jl` §2; φ₀₀ = φ₁₁ ≈ −3.08, φ₀₁ ≈ −3.13):
+
+| Ω₀/2π (MHz) | τ (µs) | d_min (nm) | F | φ_c | φ₁₀ | leakage |
+|---|---|---|---|---|---|---|
+| 1 | 0.866 | 40 | 0.98438 | 3.695 | −0.335 | 4.0e-04 |
+| 1 | 0.866 | 50 | 0.98678 | 3.636 | −0.277 | 1.1e-03 |
+| 2 | 0.433 | 40 | 0.98709 | 3.650 | −0.395 | 6.0e-05 |
+| **2** | **0.433** | **50** | **0.98399** | **3.648** | **−0.393** | **3.3e-03** |
+| 4 | 0.217 | 40 | 0.98138 | 3.711 | −0.510 | 2.5e-03 |
+| 4 | 0.217 | 50 | 0.96920 | 3.825 | −0.624 | 7.8e-03 |
+
+The sign of Δ does not matter (F changes by < 0.001). Without the magnetic interaction the
+default gives F = 0.99092, φ_c = 3.482. All 12 levels: F = 0.98492, φ_c = 3.667.
+
+The resonant alternative, `sr88_gate(; pulse = :sin2, τ = 0.5, B = -10)`: the laser sits on
+|g₁⟩ → |e₁⟩ and |g₀⟩ → |e₀⟩ is (2/3)μ_B|B| = 9.3 MHz below it, so |g₀⟩ only gets a light shift
+φ_L. In |10⟩ the blockade also removes atom 2's light shift, and with B < 0 that cancels most
+of φ_b: F = 0.99963, φ_c = 3.1825 (4 levels); 0.99747, 3.1992 (12 levels).
 
 | model | F (lossless) | φ_c (rad) | leakage | Γ∫n_e dt per input (00, 01, 10, 11) |
 |---|---|---|---|---|

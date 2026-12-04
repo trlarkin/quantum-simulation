@@ -5,11 +5,12 @@ using SrTools, QuantumOptics, LinearAlgebra, Printf
 include(joinpath(@__DIR__, "..", "extending", "custom_pieces.jl"))
 include(joinpath(@__DIR__, "sr88_physics.jl"))
 const RED = [:g0, :g1, :e0, :e1]
-function hold_protocol(; dmin = 0.05, τ = 0.5, B = -10.0, V0 = 2π * 10, λ = 0.708)
+function hold_protocol(; dmin = 0.05, Ω0 = 2π * 2.0, B = 0.0, V0 = 2π * 10, λ = 0.708)
+    τ = π * sqrt(3) / Ω0                      # box pulse, Δ = Ω₀/√3 (as sr88_gate)
     a = λ / 2; θmax = π * (1 - dmin / a); t0 = 0.05; T = τ + 0.1
-    Ω(t) = t0 <= t <= t0 + τ ? (4π / τ) * sin(π * (t - t0) / τ)^2 : 0.0
+    Ω(t) = t0 <= t <= t0 + τ ? Ω0 : 0.0
     ps = AbstractPiece[Sr3S1Lattice(; V0, θ = θmax, λ, D3_parent = m -> clamp(m, -2, 2)), KineticEnergy(M_Sr), zeeman_frame(B; q = 0),
-                       sr_3D3_laser(; Ω, levels = RED), SrDipoleExchange(; levels = RED), SrMagneticDipole(; levels = RED)]
+                       sr_3D3_laser(; Ω, Δ = Ω0 / sqrt(3), levels = RED), SrDipoleExchange(; levels = RED), SrMagneticDipole(; levels = RED)]
     GateProtocol(ps; T, tsave = range(0, T, length = 7))
 end
 p = hold_protocol()

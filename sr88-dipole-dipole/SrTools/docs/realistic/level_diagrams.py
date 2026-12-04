@@ -4,8 +4,10 @@
     manim -qh -s level_diagrams.py PairBlockade     # img/levels_pair_blockade.png
     manim -qh -s level_diagrams.py AllInputs        # img/levels_inputs.png
 
-`-s` saves the last frame. Numbers are for the defaults of `sr88_gate`
-(B = −10 G, d_min = 50 nm, a = 354 nm, C₃ = 2π × 4.30 kHz·µm³).
+`-s` saves the last frame; copy the PNGs from media/images/level_diagrams/ to img/.
+Numbers are for the defaults of `sr88_gate` (box pulse Ω = 2π × 2 MHz, Δ = Ω/√3,
+τ = π√3/Ω, B = 0, d_min = 50 nm, a = 354 nm, C₃ = 2π × 4.30 kHz·µm³).
+Needs manim Community (tested with 0.22) and no LaTeX: all text is Pango `Text`.
 """
 from math import sqrt
 from manim import (Scene, Text, Line, Arrow, DoubleArrow, DashedLine, VGroup, Dot,
@@ -36,7 +38,9 @@ def level(x, y, w=0.9, color=INK, stroke=4):
 
 
 C3 = 4.30e-3          # MHz·µm³ (C₃/2π)
-B = -10.0             # gauss
+B = 0.0               # gauss
+OMEGA = 2.0           # MHz, Ω/2π
+DET = OMEGA / sqrt(3) # MHz, Δ/2π
 MUB = 1.39962449      # MHz/G
 DELTA0 = (2 - (-2)) * MUB * B / 6                      # = (2/3) μ_B B  (MHz)
 J50 = -2 / 3 * C3 / 0.050**3                           # MHz
@@ -73,8 +77,8 @@ class SingleAtomPi(Scene):
         self.add(T("³D₃", 28).move_to([-6.2, ye, 0]), T("³P₂", 28).move_to([-6.2, yg, 0]))
         self.add(T("m", 20, GRAY).move_to([-6.2, ye - 0.35, 0]))
         note = T("arrows: ⟨2 m; 1 0 | 3 m⟩.  Qubit lines g₀ → e₀ and g₁ → e₁ are equally strong.\n"
-                 f"Zeeman: g₀ → e₀ sits (2/3)μ_B B = {DELTA0:+.2f} MHz from the laser (B = {B:g} G),\n"
-                 "so only g₁ → e₁ is resonant; g₀ gets a light shift.", 19).to_edge(DOWN, buff=0.25)
+                 f"B = 0: both lines degenerate. Box pulse Ω = 2π × {OMEGA:g} MHz, Δ = Ω/√3 = 2π × {DET:.3f} MHz,\n"
+                 "τ = π√3/Ω: each free atom does one full detuned cycle and returns with a phase i.", 19).to_edge(DOWN, buff=0.25)
         self.add(note)
 
 
@@ -104,29 +108,30 @@ class PairBlockade(Scene):
         y_e1g0 = 1.0
         y_g1e0 = y_e1g0 + s * DELTA0
         xa, xb = xs - 1.2, xs + 1.2
-        self.add(level(xa, y_e1g0, 1.2), T("|e₁g₀⟩", 22).next_to([xa, y_e1g0, 0], UP, buff=0.1))
+        self.add(level(xa, y_e1g0, 1.2), T("|e₁g₀⟩", 22).next_to([xa - 0.6, y_e1g0, 0], LEFT, buff=0.1))
         self.add(level(xb, y_g1e0, 1.2), T("|g₁e₀⟩", 22).next_to([xb + 0.6, y_g1e0, 0], RIGHT, buff=0.1))
-        self.add(DashedLine([xs - 2.0, y_e1g0, 0], [6.2, y_e1g0, 0], color=GRAY, stroke_width=2),
-                 T("laser", 16, GRAY).next_to([6.2, y_e1g0, 0], RIGHT, buff=0.05))
+        y_las = y_e1g0 + s * DET * 4               # Δ drawn ×4 so it is visible
+        self.add(DashedLine([xs - 2.0, y_las, 0], [4.5, y_las, 0], color=GRAY, stroke_width=2),
+                 T(f"laser\nΔ = {DET:.2f} MHz\n(drawn ×4)", 14, GRAY).next_to([4.5, y_las, 0], RIGHT, buff=0.08))
         r1 = Arrow([xa, yb, 0], [xa, y_e1g0, 0], buff=0, color=RED_D, stroke_width=6)
         r2 = Arrow([xb, yb, 0], [xb, y_g1e0, 0], buff=0, color=ORANGE, stroke_width=4)
         self.add(r1, r2,
-                 T("Ω · 1/√3\n(atom 1,\nresonant)", 17, RED_D).next_to(r1, LEFT, buff=0.08).shift(0.6 * DOWN),
-                 T(f"Ω · 1/√3\n(atom 2,\nΔ = {DELTA0:+.1f} MHz)", 17, ORANGE).next_to(r2, LEFT, buff=0.08).shift(0.9 * DOWN))
+                 T("Ω (atom 1;\nCG 1/√3\nincluded)", 17, RED_D).next_to(r1, LEFT, buff=0.08).shift(0.6 * DOWN),
+                 T("Ω (atom 2)", 17, ORANGE).next_to(r2, LEFT, buff=0.08).shift(0.9 * DOWN))
         self.add(DoubleArrow([xa + 0.6, y_e1g0, 0], [xb - 0.6, y_g1e0, 0], buff=0.05,
                              color=PURPLE_D, stroke_width=4, tip_length=0.2),
                  T(f"J = {J50:.1f} MHz", 18, PURPLE_D).move_to([xs, (y_e1g0 + y_g1e0) / 2 - 0.45, 0]))
         # dressed (exchange + Zeeman) states
         d = DELTA0
         Ep, Em = d / 2 + sqrt(d * d / 4 + J50 ** 2), d / 2 - sqrt(d * d / 4 + J50 ** 2)
-        xd = 5.7
-        for E, lab in ((Ep, "antisymmetric-like"), (Em, "symmetric-like (bright)")):
+        xd = 5.9
+        for E, lab in ((Ep, "antisym. (dark)"), (Em, "sym. (bright)")):
             y = y_e1g0 + s * E
             self.add(level(xd, y, 1.1, GREEN_D),
                      T(f"{E:+.1f} MHz\n{lab}", 16, GREEN_D).next_to([xd, y, 0], DOWN, buff=0.08))
         self.add(T("dressed by J", 20, GREEN_D).move_to([xd, 2.8, 0]))
-        self.add(T("Both dressed states are ≫ Ω = 4 MHz from the laser: |10⟩ is blockaded.\n"
-                   "B < 0 puts |g₁e₀⟩ below the laser, so the light shift of atom 2 partly cancels the blockade phase.",
+        self.add(T(f"The laser reaches the symmetric state with √2 Ω, but it sits {abs(Em):.1f} MHz away (≫ Ω = {OMEGA:g} MHz):\n"
+                   "|10⟩ stays in |g₁g₀⟩ and keeps phase ≈ +1, while free atoms return with i each.",
                    17).to_edge(DOWN, buff=0.25))
 
 
@@ -134,12 +139,12 @@ class AllInputs(Scene):
     """What the π pulse does on each computational input."""
 
     def construct(self):
-        self.add(T("π pulse on the four inputs (laser on g₁ → e₁)", 30).to_edge(UP, buff=0.3))
+        self.add(T("Box pulse Δ = Ω/√3, τ = π√3/Ω on the four inputs", 30).to_edge(UP, buff=0.3))
         rows = [
-            ("|00⟩ = |g₀g₀⟩", "a", f"both g₀ → e₀, off by {DELTA0:+.1f} MHz", "light shift ×2", "2φ_L"),
-            ("|01⟩ = |g₀g₁⟩", "≈ 2a − d_min", "atom 2 resonant", "2π  +  light shift", "π + φ_L"),
-            ("|10⟩ = |g₁g₀⟩", "d_min", f"|e₁g₀⟩ ↔ |g₁e₀⟩, J = {J50:.0f} MHz", "blockaded", "φ_L + φ_b"),
-            ("|11⟩ = |g₁g₁⟩", "a", f"both resonant, J = {1e3 * JA:.0f} kHz", "2π on each atom", "2π"),
+            ("|00⟩ = |g₀g₀⟩", "a", f"both driven, J = {1e3 * JA:.0f} kHz ≪ Ω", "one cycle each", "i · i = −1"),
+            ("|01⟩ = |g₀g₁⟩", "≈ 2a − d_min", "both driven, J ≈ 0", "one cycle each", "i · i = −1"),
+            ("|10⟩ = |g₁g₀⟩", "d_min", f"|e₁g₀⟩ ↔ |g₁e₀⟩, J = {J50:.0f} MHz", "blockaded", "≈ +1"),
+            ("|11⟩ = |g₁g₁⟩", "a", f"both driven, J = {1e3 * JA:.0f} kHz ≪ Ω", "one cycle each", "i · i = −1"),
         ]
         hdr = ["input", "R", "laser + exchange", "result", "phase"]
         xs = [-5.4, -3.2, -0.2, 3.5, 5.9]
@@ -150,5 +155,5 @@ class AllInputs(Scene):
             for j, (x, c) in enumerate(zip(xs, row)):
                 col = RED_D if (i == 2 and j in (2, 3)) else INK
                 self.add(T(c, 19, col).move_to([x, y, 0]))
-        self.add(T("φ_c = φ₀₀ − φ₀₁ − φ₁₀ + φ₁₁ = −π − φ_b: a CZ when the residual blockade phase φ_b is small.\n"
-                   "φ_L (the light shift of g₀) cancels; it is a local Z phase.", 19).to_edge(DOWN, buff=0.4))
+        self.add(T("φ_c = φ₀₀ − φ₀₁ − φ₁₀ + φ₁₁ = π − φ_b: a CZ when the residual blockade phase φ_b is small.\n"
+                   "One atom: √(Ω² + Δ²) τ = (2Ω/√3)(π√3/Ω) = 2π, and the ground amplitude returns as −e^(iΔτ/2) = −i.", 19).to_edge(DOWN, buff=0.4))

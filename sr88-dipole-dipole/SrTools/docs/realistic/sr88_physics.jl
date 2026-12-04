@@ -273,14 +273,17 @@ Defaults (all physical):
   light shift of |g₀⟩ partly cancels the residual blockade phase of |10⟩ (see the md, §4)
 """
 function sr88_gate(; V0 = 2π * 10.0, λ = 0.708, dmin = 0.050, Tramp = 40.0, Thold = 1.0,
-                   τ = 0.5, B = -10.0, q = 0, Δ = 0.0, area = 1.0, levels = ALL_LEVELS, nsave = 401, magnetic = true)
+                   pulse = :box, Ω0 = 2π * 2.0, τ = pulse == :box ? π * sqrt(3) / Ω0 : 0.5,
+                   Δ = pulse == :box ? Ω0 / sqrt(3) : 0.0, B = 0.0, q = 0, area = 1.0,
+                   levels = ALL_LEVELS, nsave = 401, magnetic = true)
     a = λ / 2
     θmax = π * (1 - dmin / a)
     T = 2Tramp + Thold
     θ(t) = t < Tramp ? θmax * sin(π * t / (2Tramp))^2 :
            t < Tramp + Thold ? θmax : θmax * sin(π * (T - t) / (2Tramp))^2
     t0 = Tramp + Thold / 2 - τ / 2
-    Ω(t) = t0 <= t <= t0 + τ ? area * (4π / τ) * sin(π * (t - t0) / τ)^2 : 0.0
+    Ω(t) = !(t0 <= t <= t0 + τ) ? 0.0 :
+           pulse == :box ? area * Ω0 : area * (4π / τ) * sin(π * (t - t0) / τ)^2
     trap = Sr3S1Lattice(; V0, θ, λ, D3_parent = m -> clamp(m - q, -2, 2))
     ps = AbstractPiece[trap, KineticEnergy(M_Sr), zeeman_frame(B; q), sr_3D3_laser(; Ω, q, Δ, levels),
                        SrDipoleExchange(; levels)]

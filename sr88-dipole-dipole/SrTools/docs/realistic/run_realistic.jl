@@ -51,7 +51,7 @@ end
 
 # ── 1b. the exchange manifold of the excited |10⟩ and |11⟩ states, all 12 levels ──
 "Eigenvalues (MHz) of the exchange + Zeeman Hamiltonian in the manifold connected to `start`, with weight on it."
-function manifold(start; R = 0.05, B = -10.0)
+function manifold(start; R = 0.05, B = 0.0)
     x, zf = SrDipoleExchange(), zeeman_frame(B)
     comp = Set([start]); grow = true
     while grow
@@ -78,26 +78,32 @@ for (lab, st, R) in (("|e1g0⟩ (input |10⟩, d_min = 50 nm)", (:e1, :g0), 0.05
     for (E, w) in ev; @printf("   %8.3f MHz   %.3f\n", E, w); end
 end
 
-# ── 2. sweep the closest distance and the pulse length ──
-println("\n| dmin (nm) | τ (µs) | F | φ_c | leakage | mean Γ∫n_e dt |")
-println("|---|---|---|---|---|---|")
+# ── 2. sweep the closest distance and the box-pulse Rabi frequency (τ = π√3/Ω₀) ──
+println("\n| dmin (nm) | Ω₀/2π (MHz) | τ (µs) | F | φ_c | φ₁₀ | leakage | mean Γ∫n_e dt |")
+println("|---|---|---|---|---|---|---|---|")
 sweep_rows = []
-for dmin in (0.030, 0.040, 0.050, 0.070, 0.100, 0.150), τ in (0.25, 0.5, 1.0)
-    ps, inf = sr88_gate(; levels = RED, dmin, τ, nsave = 101)
+for dmin in (0.030, 0.040, 0.050, 0.070, 0.100, 0.150), ΩMHz in (1.0, 2.0, 4.0)
+    ps, inf = sr88_gate(; levels = RED, dmin, Ω0 = 2π * ΩMHz, nsave = 101)
     rs, ts = simulate(L, ps; method = :expm, dt = gate_dt(inf))
     d = sum(decay_error(ts, inf)) / 4
-    push!(sweep_rows, (; dmin, τ, F = fidelity(rs), φ = conditional_phase(rs), d))
-    @printf("| %.0f | %.2f | %.5f | %.4f | %.1e | %.3f |\n", 1e3dmin, τ, fidelity(rs),
-            conditional_phase(rs), leakage(rs), d)
+    push!(sweep_rows, (; dmin, ΩMHz, F = fidelity(rs), φ = conditional_phase(rs), d))
+    @printf("| %.0f | %.0f | %.3f | %.5f | %.4f | %.3f | %.1e | %.3f |\n", 1e3dmin, ΩMHz, inf.τ, fidelity(rs),
+            conditional_phase(rs), angle(rs.M[3, 3]), leakage(rs), d)
+end
+# the resonant sin² alternative and the effect of the magnetic interaction
+for (name, kw) in (("sin², B = −10 G", (; pulse = :sin2, τ = 0.5, B = -10.0)), ("box, no magnetic", (; magnetic = false)))
+    ps, inf = sr88_gate(; levels = RED, nsave = 101, kw...)
+    rs, _ = simulate(L, ps; method = :expm, dt = gate_dt(inf))
+    @printf("%s: F = %.5f φ_c = %.4f leakage = %.1e\n", name, fidelity(rs), conditional_phase(rs), leakage(rs))
 end
 fig = Figure(size = (900, 360))
 ax1 = Axis(fig[1, 1]; xlabel = "closest distance d_min (nm)", ylabel = "1 − F (lossless)", yscale = log10)
 ax2 = Axis(fig[1, 2]; xlabel = "closest distance d_min (nm)", ylabel = "1 − F + Γ∫n_e dt (estimate)", yscale = log10)
-for τ in (0.25, 0.5, 1.0)
-    rs = filter(x -> x.τ == τ, sweep_rows)
+for Ωm in (1.0, 2.0, 4.0)
+    rs = filter(x -> x.ΩMHz == Ωm, sweep_rows)
     x = [1e3 * s.dmin for s in rs]
-    scatterlines!(ax1, x, [max(1 - s.F, 1e-6) for s in rs]; label = "τ = $τ µs")
-    scatterlines!(ax2, x, [max(1 - s.F + s.d, 1e-6) for s in rs]; label = "τ = $τ µs")
+    scatterlines!(ax1, x, [max(1 - s.F, 1e-6) for s in rs]; label = "Ω₀/2π = $Ωm MHz")
+    scatterlines!(ax2, x, [max(1 - s.F + s.d, 1e-6) for s in rs]; label = "Ω₀/2π = $Ωm MHz")
 end
 axislegend(ax1; position = :lt)
 save(img("sweep_dmin.png"), fig)
