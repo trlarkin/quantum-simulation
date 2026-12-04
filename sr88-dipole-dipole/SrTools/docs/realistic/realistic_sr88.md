@@ -16,9 +16,8 @@ with a phase i, so a free pair gets i · i = −1. The close |g₁⟩₁|g₀⟩
 blockaded by the exchange |e₁g₀⟩ ↔ |g₁e₀⟩ (coefficient −2/3) and stays put, so it gets ≈ +1.
 That is a CZ: φ_c = π.
 
-> **Being updated.** Sections 4–6 are for the π-light box pulse. Sections 7–9 (quantum
-> motion, companion views) are being re-run; numbers still from the earlier σ⁺ scheme
-> (|g₁⟩ → |t⟩, blockade |tg₀⟩ ↔ |g₁f⟩) are marked *(σ⁺, old)* until they are replaced.
+> All numbers and figures are for the π-light box pulse. Rows marked *(σ⁺, old)* are the
+> earlier σ⁺ scheme (|g₁⟩ → |t⟩, blockade |tg₀⟩ ↔ |g₁f⟩), kept for comparison.
 
 - π light travels perpendicular to the atom axis, so it gives no recoil along it, and every
   ³P₂ m goes to ³D₃ with the same m. The two qubit lines have the same strength.
@@ -31,6 +30,10 @@ That is a CZ: φ_c = π.
   interaction during the transport and the rest from the light shift of the blockaded pair.
 - For comparison, a resonant sin² 2π pulse (`pulse = :sin2`) at B = −10 G gives F = 0.9996,
   because there the light shift of the off-resonant |g₀⟩ cancels the blockade phase (§4).
+- **With quantum motion (`QuantumGrid`, 4 levels) F = 0.950** (the σ⁺ scheme gave 0.896).
+  The stronger coupling keeps the whole position spread of the close pair (σ_R ≈ 16 nm)
+  blockaded; |10⟩ keeps 93 % in the motional ground state (§8).
+- Electromagnetic formulas are in Gaussian units (4πε₀ = 1).
 
 ## 1. Units and constants
 
@@ -381,44 +384,46 @@ the end its internal state is 97.6 % |10⟩ and 0.9 % each in |e₁g₀⟩ and |
 |10⟩ with both atoms in their motional ground states; the rest is motionally excited by the
 exchange force −∂J/∂R. The quantum layer also adds ≈ 0.3 rad to the φ_c error.
 
-Convergence, from a pulse-only run at the hold (`θ` fixed at θ_max) *(σ⁺, old; being re-run)*:
+Convergence, from a pulse-only run at the hold (`θ` fixed at θ_max, `check_quantum_convergence.jl`):
 
 | dt (µs) | points per x₀ | rmin (nm) | F | \|10⟩ kept |
 |---|---|---|---|---|
-| 0.002 | 3 | 10 | 0.9162 | 0.6985 |
-| 0.001 | 3 | 10 | 0.9160 | 0.6980 |
-| 0.0005 | 3 | 10 | 0.9160 | 0.6979 |
-| 0.0005 | 3 | 20 | 0.9153 | 0.6944 |
-| 0.001 | 5 | 10 | 0.9022 | 0.6495 |
+| 0.002 | 3 | 10 | 0.97505 | 0.9355 |
+| 0.001 | 3 | 10 | 0.97515 | 0.9359 |
+| 0.0005 | 3 | 10 | 0.97517 | 0.9361 |
+| 0.0005 | 3 | 20 | 0.97463 | 0.9327 |
+| 0.001 | 5 | 10 | 0.97641 | 0.9411 |
 
-(The classical layer gives F = 0.998 for the same pulse-only run.) The result has converged
-in dt and does not depend on rmin. Refining the grid lowers F by about 0.015, so read the
-quantum result as F ≈ 0.90 ± 0.02. Even at the coarsest settings it is well below the
-classical 0.997.
+(The classical layer gives F = 0.99073 for the same pulse-only run.) The result has converged
+in dt, depends on rmin by < 0.001 and on the grid by ≈ 0.001, so the quantum layer costs
+≈ 0.015 in F at the hold. (The σ⁺ scheme lost ≈ 0.08 here.)
 
 Where the excitation sits, for input |10⟩ after the pulse (finer grid), as a function of the
-pair distance R *(σ⁺, old; being re-run)*:
+pair distance R:
 
-| R (nm) | P(R) before the pulse | fraction left in \|tg₀⟩ + \|g₁f⟩ |
+| R (nm) | P(R) before the pulse | fraction left in \|e₁g₀⟩ + \|g₁e₀⟩ |
 |---|---|---|
-| 10–20 | 0.027 | 0.016 |
-| 20–30 | 0.073 | 0.029 |
-| 30–40 | 0.143 | 0.036 |
-| 40–50 | 0.263 | 0.052 |
-| 50–60 | 0.211 | 0.132 |
-| 60–70 | 0.152 | 0.587 |
-| 70–80 | 0.091 | 0.757 |
-| 80–90 | 0.023 | 0.355 |
+| 0–10 | 0.008 | 0.000 |
+| 10–20 | 0.027 | 0.000 |
+| 20–30 | 0.073 | 0.006 |
+| 30–40 | 0.143 | 0.006 |
+| 40–50 | 0.263 | 0.010 |
+| 50–60 | 0.211 | 0.013 |
+| 60–70 | 0.152 | 0.021 |
+| 70–80 | 0.091 | 0.018 |
+| 80–90 | 0.023 | 0.127 |
+| 90–100 | 0.006 | 0.300 |
+| 100–110 | 0.001 | 0.501 |
 
-*(σ⁺, old)* The close part of the pair is blockaded. Beyond about 65 nm, |J| = C₃/(√15 R³)
-drops below 2π × 4 MHz, which is the peak Ω, and the laser excites |tg₀⟩. The dressed states feel a force
-−∂J/∂R, which pushes the excited part outward and leaves the motion excited. The classical
-layer, with every atom sitting at exactly R = 50 nm, cannot see either effect. Ways to
-recover the fidelity:
+The blockade now holds over almost the whole packet: |J| = (2/3)C₃/R³ only falls to the
+scale of Ω_eff = √2 Ω₀ = 2π × 2.8 MHz beyond ≈ 100 nm, where there is < 1 % of the pair.
+What is left is the dressed-state force −∂J/∂R during the pulse, which leaves ≈ 4 % of
+|10⟩ motionally excited, and an R-dependent blockade light shift that adds ≈ 0.3 rad to
+φ_c. Ways to recover it:
 
 - tighter wells (σ_R ∝ V₀^(−1/4));
-- a closer d_min with a slower pulse;
-- a pulse shape that is robust to the spread of J.
+- a shorter pulse at fixed Ω₀/J, so the packets have less time to be pushed;
+- cancelling the magnetic transport phase (§5).
 
 ![populations during the pulse, classical (solid) and quantum (dashed)](img/populations_pulse_cq.png)
 
@@ -514,12 +519,21 @@ animate_gate(traj, gp, "gate_view.mp4"; energy_scale = 1/2π, energy_unit = "MHz
 
 ## 10. Reproduce
 
+From `SrTools/`, in an environment with SrTools, QuantumOptics and CairoMakie (see the
+README one level up):
+
 ```
-julia --project=<env> docs/realistic/run_realistic.jl        # ≈ 4 min (FULL=false skips the 12-level run)
-julia --project=<env> docs/realistic/transport_quantum.jl    # ≈ 3 min
-julia --project=<env> docs/realistic/run_quantum.jl          # ≈ 12 min (two-atom quantum gate)
-julia --project=<env> docs/realistic/run_gate_views.jl       # ≈ 30 min (companion views, both layers)
+julia --project=<env> docs/realistic/run_realistic.jl              # ≈ 5 min (FULL=false skips the 12-level run)
+julia --project=<env> docs/realistic/transport_quantum.jl          # ≈ 2 min
+julia --project=<env> docs/realistic/run_quantum.jl                # ≈ 20 min (two-atom quantum gate)
+julia --project=<env> docs/realistic/run_gate_views.jl             # ≈ 30 min (companion views, both layers)
+julia --project=<env> docs/realistic/check_quantum_convergence.jl  # ≈ 20 min
+cd docs/realistic && manim -qh -s level_diagrams.py SingleAtomPi   # also PairBlockade, AllInputs
 ```
+
+Everything (code, this file, figures) is on `main` of the repository under
+`sr88-dipole-dipole/`, and a copy of this folder is in the project's shared files
+(`srtools-realistic/`).
 
 ## References
 
