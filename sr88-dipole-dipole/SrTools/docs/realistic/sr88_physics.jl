@@ -8,7 +8,7 @@
 # Units: ħ = 1, length in µm, time in µs, so energies are angular frequencies in rad/µs
 # (2π × 1 MHz = 2π rad/µs). Quantization axis z = lattice axis = atom axis = B field.
 #
-# Level labels (single characters, as SrTools' scene helpers expect):
+# Level labels:
 #   ³P₂:  m = −2 :g0   −1 :a   0 :b   +1 :c   +2 :g1
 #   ³D₃:  m = −3 :r   −2 :e0  −1 :f   0 :u   +1 :v   +2 :e1  +3 :t
 using SrTools, LinearAlgebra
@@ -120,8 +120,8 @@ V_m(R) = −V₀ [w₊(m) cos²(kR + θ/2) + w₋(m) cos²(kR − θ/2)] / w_max
 
 m = −2 only sees σ⁺ and m = +2 only σ⁻ (³S₁ has no |m| = 3), so the qubit lattices are
 perfectly spin-dependent. The ³D₃ polarisability near 707 nm is not modelled: a ³D₃
-level m follows the ³P₂ level m − 1 it is excited from by the σ⁺ laser (so |t⟩ = m=+3
-rides with |g₁⟩). Change `D3_parent` to test other assumptions. Lossless: photon
+level m follows the ³P₂ level it is excited from: m − q for laser polarization q (the
+default `D3_parent` is for π light, q = 0, so |e₀⟩ rides with |g₀⟩ and |e₁⟩ with |g₁⟩). Change `D3_parent` to test other assumptions. Lossless: photon
 scattering from the near-resonant light is not included.
 """
 struct Sr3S1Lattice{F} <: AbstractTrap
@@ -130,7 +130,7 @@ struct Sr3S1Lattice{F} <: AbstractTrap
     λ::Float64
     D3_parent::Function
 end
-Sr3S1Lattice(; V0, θ, λ = 0.708, D3_parent = m -> clamp(m - 1, -2, 2)) =
+Sr3S1Lattice(; V0, θ, λ = 0.708, D3_parent = m -> clamp(m, -2, 2)) =
     Sr3S1Lattice(float(V0), θ, float(λ), D3_parent)
 
 lattice_spacing(tr::Sr3S1Lattice) = tr.λ / 2
@@ -165,32 +165,40 @@ SrTools.trap_levels(::Sr3S1Lattice) = ALL_LEVELS
 lattice_ω(V0, λ = 0.708; M = M_Sr) = 2sqrt(V0 * (2π / λ)^2 / (2M))
 
 """
-    zeeman_frame(B_G) -> LevelShifts
+    zeeman_frame(B_G; q = 0) -> LevelShifts
 
-Zeeman energies in the frame that removes g_P m μ_B B from every ³P₂ level and makes
-the σ⁺ laser resonant on |g₁⟩ → |t⟩: ³P₂ levels get 0, ³D₃ level m gets
-δ_m = (g_D − g_P)(m − 3) μ_B B = (3 − m) μ_B B / 6. Both the laser (ΔM = +1, one
-excitation) and the dipole–dipole exchange (ΔM = 0) stay time independent in it.
+Zeeman energies in the frame that removes g_P m μ_B B from every ³P₂ level and makes a
+laser of polarization q (0 = π, +1 = σ⁺) resonant on |g₁⟩ = ³P₂ m=+2 → ³D₃ m=2+q:
+³P₂ levels get 0, ³D₃ level m gets δ_m = (g_D − g_P)(m − 2 − q) μ_B B. For π light that
+is δ_m = (2 − m) μ_B B / 6, so |g₀⟩ → |e₀⟩ is detuned by (2/3) μ_B B (2π × 4.67 MHz at
+5 G). Both the laser (one excitation, ΔM = q) and the dipole–dipole exchange (ΔM = 0)
+stay time independent in it.
 """
-zeeman_frame(B_G) = LevelShifts(Dict{Symbol,Any}(l => (g_D3 - g_P2) * (quantum_numbers(l)[2] - 3) * μB(B_G)
-                                                 for l in values(D3_LABELS)))
+zeeman_frame(B_G; q = 0) = LevelShifts(Dict{Symbol,Any}(l => (g_D3 - g_P2) * (quantum_numbers(l)[2] - 2 - q) * μB(B_G)
+                                                        for l in values(D3_LABELS)))
 
 """
-    sr_3D3_laser(; Ω, k = 2π/λ_DD, levels = ALL_LEVELS)
+    sr_3D3_laser(; Ω, q = 0, k = q == 0 ? 0.0 : 2π/λ_DD, Δ = 0, levels = ALL_LEVELS)
 
-σ⁺ beam along z at 2.923 µm, resonant on |g₁⟩ = ³P₂ m=+2 → |t⟩ = ³D₃ m=+3. It also drives
-every other ³P₂ m → ³D₃ m+1 with Clebsch–Gordan weight ⟨2 m;1 1|3 m+1⟩ (1 for the
-stretched line, 1/√15 for |g₀⟩ → |f⟩); their detunings come from `zeeman_frame`.
+2.923 µm beam of polarization q (0 = π, the default; +1 = σ⁺), resonant on
+|g₁⟩ = ³P₂ m=+2 → ³D₃ m=2+q. It drives every ³P₂ m → ³D₃ m+q with the Clebsch–Gordan
+weight ⟨2 m;1 q|3 m+q⟩, normalised so that `Ω` is the Rabi frequency of the |g₁⟩ line.
+For π light, |g₀⟩ → |e₀⟩ has the same weight as |g₁⟩ → |e₁⟩ (both 1/√3 before
+normalisation), so both qubit states are driven, |g₀⟩ detuned by `zeeman_frame`.
+π light travels perpendicular to z, so it gives no kick along the atom axis: k = 0.
+A σ⁺ beam travels along z, k = 2π/λ.
 """
-function sr_3D3_laser(; Ω, k = 2π / λ_DD, levels = ALL_LEVELS)
+function sr_3D3_laser(; Ω, q = 0, k = q == 0 ? 0.0 : 2π / λ_DD, Δ = 0.0, levels = ALL_LEVELS)
     w = Dict{Tuple{Symbol,Symbol},Float64}()
+    w1 = clebsch(2, 2, 1, q, 3, 2 + q)
     for (m, g) in P2_LABELS
-        e = get(D3_LABELS, m + 1, nothing)
+        e = get(D3_LABELS, m + q, nothing)
         (e === nothing || !(g in levels) || !(e in levels)) && continue
-        w[(g, e)] = clebsch(2, m, 1, 1, 3, m + 1)
+        c = clebsch(2, m, 1, q, 3, m + q) / w1
+        abs(c) > 1e-12 && (w[(g, e)] = c)
     end
     ground = unique(first.(collect(keys(w)))); excited = unique(last.(collect(keys(w))))
-    return ManifoldLaser(; Ω, k, ground, excited, weights = w)
+    return ManifoldLaser(; Ω, Δ, k, ground, excited, weights = w)
 end
 
 """
@@ -200,8 +208,8 @@ Resonant ³P₂–³D₃ electric dipole–dipole interaction for two atoms on t
 V̂ = (C₃/R³)[d̂₁·d̂₂ − 3d̂₁ᶻd̂₂ᶻ], with every Clebsch–Gordan factor computed from
 `dd_matrix`, in the rotating-wave approximation: only terms that keep the number of
 ³D₃ excitations (|g e⟩ ↔ |e g⟩) are kept, since |g g⟩ ↔ |e e⟩ is off resonant by 2ω₀
-(2 × 103 THz). Only off-diagonal (exchange) terms exist (no permanent dipoles), e.g. |tg₀⟩ ↔ |g₁f⟩ with |⟨g₁f|V̂|tg₀⟩| = (C₃/R³)/√15 and
-|e 1⟩ ↔ |1 e⟩ with C₃/R³. Truncating `levels` drops couplings that leave the set.
+(2 × 103 THz). Only off-diagonal (exchange) terms exist (no permanent dipoles), e.g.
+|e₁g₀⟩ ↔ |g₁e₀⟩ with ⟨g₁e₀|V̂|e₁g₀⟩ = −2 ⟨e₁|d̂ᶻ|g₁⟩⟨g₀|d̂ᶻ|e₀⟩ C₃/R³ = −(2/3) C₃/R³. Truncating `levels` drops couplings that leave the set.
 """
 struct SrDipoleExchange <: AbstractInteraction
     C3::Float64
@@ -259,21 +267,22 @@ Defaults (all physical):
 - closest |g₁⟩₁–|g₀⟩₂ distance `dmin` = 50 nm: θ_max = π(1 − dmin/a)
 - transport: θ(t) ramps up in `Tramp` = 40 µs (sin² profile), holds `Thold` = 1 µs,
   ramps down in 40 µs
-- σ⁺ 2.923 µm 2π pulse, sin² envelope of length `τ` = 0.5 µs (peak Ω = 2π × 4 MHz),
-  centred in the hold
-- B = 5 G along z
+- π-polarized 2.923 µm 2π pulse on |g₁⟩ → |e₁⟩ (`q` = 0; `q` = 1 gives the σ⁺ scheme on
+  |g₁⟩ → |t⟩), sin² envelope of length `τ` = 0.5 µs (peak Ω = 2π × 4 MHz), centred in the hold
+- B = −10 G: 10 G along −z. With B < 0, |e₀⟩ sits (2/3)μ_B|B| below the laser, so the
+  light shift of |g₀⟩ partly cancels the residual blockade phase of |10⟩ (see the md, §4)
 """
 function sr88_gate(; V0 = 2π * 10.0, λ = 0.708, dmin = 0.050, Tramp = 40.0, Thold = 1.0,
-                   τ = 0.5, B = 5.0, levels = ALL_LEVELS, nsave = 401, magnetic = true)
+                   τ = 0.5, B = -10.0, q = 0, Δ = 0.0, area = 1.0, levels = ALL_LEVELS, nsave = 401, magnetic = true)
     a = λ / 2
     θmax = π * (1 - dmin / a)
     T = 2Tramp + Thold
     θ(t) = t < Tramp ? θmax * sin(π * t / (2Tramp))^2 :
            t < Tramp + Thold ? θmax : θmax * sin(π * (T - t) / (2Tramp))^2
     t0 = Tramp + Thold / 2 - τ / 2
-    Ω(t) = t0 <= t <= t0 + τ ? (4π / τ) * sin(π * (t - t0) / τ)^2 : 0.0
-    trap = Sr3S1Lattice(; V0, θ, λ)
-    ps = AbstractPiece[trap, KineticEnergy(M_Sr), zeeman_frame(B), sr_3D3_laser(; Ω, levels),
+    Ω(t) = t0 <= t <= t0 + τ ? area * (4π / τ) * sin(π * (t - t0) / τ)^2 : 0.0
+    trap = Sr3S1Lattice(; V0, θ, λ, D3_parent = m -> clamp(m - q, -2, 2))
+    ps = AbstractPiece[trap, KineticEnergy(M_Sr), zeeman_frame(B; q), sr_3D3_laser(; Ω, q, Δ, levels),
                        SrDipoleExchange(; levels)]
     magnetic && push!(ps, SrMagneticDipole(; levels))
     tsave = sort(unique(vcat(range(0, T, length = nsave), range(t0, t0 + τ, length = 101))))

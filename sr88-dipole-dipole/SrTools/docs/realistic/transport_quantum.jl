@@ -9,7 +9,7 @@
 #   - propagate χ(x, t) of one atom in the |0⟩ (or |1⟩) lattice on a position grid,
 #   - report the motional excitation at the hold and at the end (non-adiabaticity),
 #   - at the hold, build the |1⟩₁ ⊗ |0⟩₂ relative-coordinate distribution and average the
-#     exchange coupling J(R) = C₃/(√15 R³) over it, compared with the classical value.
+#     exchange coupling J(R) = (2/3) C₃/R³ (π light, |e₁g₀⟩ ↔ |g₁e₀⟩) over it, compared with the classical value.
 #   julia --project=<env> docs/realistic/transport_quantum.jl
 using SrTools, QuantumOptics, LinearAlgebra, Printf, CairoMakie
 include(joinpath(@__DIR__, "..", "extending", "custom_pieces.jl"))
@@ -70,7 +70,7 @@ println("| V₀/h (MHz) | x₀ (nm) | T_ramp (µs) | branch | 1 − P₀ at hold
 println("|---|---|---|---|---|---|---|---|")
 results = Dict()
 for V0MHz in (1.0, 10.0), Tramp in (10.0, 20.0, 40.0)
-    p, info = sr88_gate(; V0 = 2π * V0MHz, Tramp, levels = [:g0, :g1, :t, :f], nsave = 11)
+    p, info = sr88_gate(; V0 = 2π * V0MHz, Tramp, levels = [:g0, :g1, :e0, :e1], nsave = 11)
     trap = pieces(p)[1]
     for (site, l) in ((1, :g1), (2, :g0))
         ψh, ψT, g, th = transport(trap, info, site, l)
@@ -83,7 +83,7 @@ for V0MHz in (1.0, 10.0), Tramp in (10.0, 20.0, 40.0)
 end
 
 # relative-coordinate distribution of |1⟩₁ ⊗ |0⟩₂ at the hold (T_ramp = 40 µs) and ⟨J⟩
-J(R) = C3_stretched() / sqrt(15) / abs(R)^3
+J(R) = (2 / 3) * C3_stretched() / abs(R)^3
 dens(r, xs) = (ρ = abs2.(r.ψh); [ρ[clamp(round(Int, (x - r.g.xs[1]) / r.g.dx) + 1, 1, length(ρ))] for x in xs])
 fig = Figure(size = (900, 640))
 for (row, V0MHz) in enumerate((1.0, 10.0))

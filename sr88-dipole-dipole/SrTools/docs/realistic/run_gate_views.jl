@@ -9,7 +9,7 @@ img(name) = joinpath(@__DIR__, "img", name)
 QUANTUM = get(ENV, "QUANTUM", "true") == "true"
 CLASSICAL = get(ENV, "CLASSICAL", "true") == "true"
 
-const RED = [:g0, :g1, :t, :f]
+const RED = [:g0, :g1, :e0, :e1]
 p, info = sr88_gate(; levels = RED, nsave = 81)
 dt = gate_dt(info; fine = 0.002, coarse = 0.025)
 view_kw = (energy_scale = 1 / 2π, energy_unit = "MHz", xs = range(0.10, 0.98, length = 500))

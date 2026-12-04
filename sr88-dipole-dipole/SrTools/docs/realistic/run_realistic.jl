@@ -8,13 +8,13 @@ img(name) = joinpath(@__DIR__, "img", name)
 mkpath(joinpath(@__DIR__, "img"))
 FULL = get(ENV, "FULL", "true") == "true"
 
-const RED = [:g0, :g1, :t, :f]
+const RED = [:g0, :g1, :e0, :e1]
 classical(lv; name = :classical) = Layer(InternalLevels(lv), ClassicalBO(); name)
 
 """
 Γ ∫ (number of atoms in ³D₃) dt over the pulse, for each input: the estimated
-spontaneous-emission error (³D₃ m=+3 decays only to |g₁⟩, but the photon still carries
-away which-path information). Population left in ³D₃ after the pulse shows up as leakage.
+spontaneous-emission error (|e₁⟩ decays to ³P₂ m = 1, 2 and |e₀⟩ to m = −1, −2 (and so on);
+the photon also carries away which-path information). Population left in ³D₃ after the pulse shows up as leakage.
 """
 function decay_error(traj, info)
     map(1:4) do k
@@ -32,9 +32,9 @@ end
 p, info = sr88_gate(; levels = RED)
 @printf("a = %.1f nm, θmax = %.3fπ, ω/2π = %.1f kHz, x₀ = %.1f nm, T = %.1f µs\n",
         1e3info.a, info.θmax / π, 1e3info.ω / 2π, 1e3info.x0, info.T)
-@printf("C₃(stretched)/2π = %.3f kHz·µm³, d = %.2f D, |J(t0↔1f)|/2π at dmin = %.2f MHz, at a: |J(t1↔1t)|/2π = %.3f MHz\n",
-        1e3C3_stretched() / 2π, dipole_debye(), C3_stretched() / sqrt(15) / 0.05^3 / 2π,
-        C3_stretched() / info.a^3 / 2π)
+@printf("C₃(stretched)/2π = %.3f kHz·µm³, d = %.2f D, |J(e1g0↔g1e0)|/2π at dmin = %.2f MHz, at a: |J(e1g1↔g1e1)|/2π = %.3f MHz\n",
+        1e3C3_stretched() / 2π, dipole_debye(), (2/3) * C3_stretched() / 0.05^3 / 2π,
+        (2/3) * C3_stretched() / info.a^3 / 2π)
 L = classical(RED)
 r, traj = simulate(L, p; method = :expm, dt = gate_dt(info))
 dec = decay_error(traj, info)
@@ -42,16 +42,16 @@ println("\n| model | F (lossless) | φ_c (rad) | leakage | Γ∫n_e dt per input
 println("|---|---|---|---|---|")
 row(name, r, dec) = @printf("| %s | %.5f | %.4f | %.2e | %s |\n", name, fidelity(r),
                             conditional_phase(r), leakage(r), join((@sprintf("%.3f", d) for d in dec), ", "))
-row("classical, 4 levels {0,1,e,f}", r, dec)
+row("classical, 4 levels {g0,g1,e0,e1}", r, dec)
 if FULL
     pF, infoF = sr88_gate()
     rF, trajF = simulate(classical(ALL_LEVELS; name = :classical_full), pF; method = :expm, dt = gate_dt(infoF))
     row("classical, all 12 levels", rF, decay_error(trajF, infoF))
 end
 
-# ── 1b. why the full model blocks |10⟩ poorly: the |t0⟩ exchange manifold ──
+# ── 1b. the exchange manifold of the excited |10⟩ and |11⟩ states, all 12 levels ──
 "Eigenvalues (MHz) of the exchange + Zeeman Hamiltonian in the manifold connected to `start`, with weight on it."
-function manifold(start; R = 0.05, B = 5.0)
+function manifold(start; R = 0.05, B = -10.0)
     x, zf = SrDipoleExchange(), zeeman_frame(B)
     comp = Set([start]); grow = true
     while grow
@@ -71,10 +71,10 @@ function manifold(start; R = 0.05, B = 5.0)
     E = eigen(Hermitian(H)); k = findfirst(==(start), cs)
     return cs, [(E.values[n] / 2π, abs2(E.vectors[k, n])) for n in eachindex(E.values) if abs2(E.vectors[k, n]) > 0.01]
 end
-for (lab, st, R) in (("|t0⟩ (input |10⟩, d_min = 50 nm)", (:t, :g0), 0.05),
-                     ("|t1⟩ (input |11⟩, R = a)", (:t, :g1), info.a))
+for (lab, st, R) in (("|e1g0⟩ (input |10⟩, d_min = 50 nm)", (:e1, :g0), 0.05),
+                     ("|e1g1⟩ (input |11⟩, R = a)", (:e1, :g1), info.a))
     cs, ev = manifold(st; R)
-    println("\n$lab couples to ", join(string.(first.(cs), last.(cs)), ", "), "; eigenvalues/2π with its weight:")
+    println("\n$lab couples to ", join(config_label.(first.(cs), last.(cs)), ", "), "; eigenvalues/2π with its weight:")
     for (E, w) in ev; @printf("   %8.3f MHz   %.3f\n", E, w); end
 end
 
