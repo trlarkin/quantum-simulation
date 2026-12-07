@@ -118,13 +118,14 @@ function _propagate_expm(layer::Layer, protocol::GateProtocol, dt)
     b = ψ0[1].basis
     Ψ = reduce(hcat, [ψ.data for ψ in ψ0])               # columns = the four inputs
     states = ntuple(k -> [ψ0[k]], 4)
+    lossy = has_loss(protocol)                           # non-Hermitian Ĥ: general exp
     for i in 2:length(ts)
         δt = dt isa Function ? min(dt(ts[i-1]), dt(ts[i])) : dt
         n = max(1, ceil(Int, (ts[i] - ts[i-1]) / δt - 1e-9))
         δ = (ts[i] - ts[i-1]) / n
         for j in 1:n
             Hm = Matrix(dense(hamiltonian(layer, protocol, ts[i-1] + (j - 0.5) * δ)).data)
-            Ψ = exp(-im * δ * Hermitian(Hm)) * Ψ
+            Ψ = (lossy ? exp(-im * δ * Hm) : exp(-im * δ * Hermitian(Hm))) * Ψ
         end
         for k in 1:4
             push!(states[k], Ket(b, Ψ[:, k]))

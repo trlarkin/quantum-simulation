@@ -30,6 +30,12 @@ const g_D3 = 4 / 3                        # Landé g, ³D₃
 const λ_3S1 = 0.7072                       # µm, ³P₂ → ³S₁
 const λ_DD  = 2.923                        # µm, ³P₂ → ³D₃ (arXiv:2606.02560)
 const Γ_D3  = 2π * 0.057                   # rad/µs, ³D₃ linewidth (τ = 2.8 µs)
+const τ_3S1 = 0.0141                       # µs, 5s6s ³S₁ lifetime (Porsev et al., arXiv:0807.1381; measured 10.9–15.0 ns)
+const Γ_3S1 = 1 / τ_3S1                    # 1/µs, total ³S₁ decay rate (2π × 11.3 MHz)
+const c_light = 2.99792458e8               # µm/µs
+
+"Lattice detuning from ³P₂ → ³S₁ in rad/µs (negative = red): Δ_L = 2πc (1/λ − 1/λ₃S₁)."
+lattice_detuning(λ) = 2π * c_light * (1 / λ - 1 / λ_3S1)
 
 "μ_B B in rad/µs for B in gauss."
 μB(B_G) = 2π * 1.39962449 * B_G
@@ -131,9 +137,10 @@ struct Sr3S1Lattice{F} <: AbstractTrap
     θ::F
     λ::Float64
     D3_parent::Function
+    D3_depth::Float64      # ³D₃ well depth / parent ³P₂ well depth (1: rides along, 0: untrapped)
 end
-Sr3S1Lattice(; V0, θ, λ = 0.708, D3_parent = m -> clamp(m, -2, 2)) =
-    Sr3S1Lattice(float(V0), θ, float(λ), D3_parent)
+Sr3S1Lattice(; V0, θ, λ = 0.708, D3_parent = m -> clamp(m, -2, 2), D3_depth = 1.0) =
+    Sr3S1Lattice(float(V0), θ, float(λ), D3_parent, float(D3_depth))
 
 lattice_spacing(tr::Sr3S1Lattice) = tr.λ / 2
 k_lat(tr::Sr3S1Lattice) = 2π / tr.λ
@@ -151,7 +158,8 @@ end
 function SrTools.potential(tr::Sr3S1Lattice, l::Symbol, R, t)
     wp, wm = lattice_weights(tr, l)
     k, θ = k_lat(tr), θ_of(tr, t)
-    return -tr.V0 * (wp * cos(k * R + θ / 2)^2 + wm * cos(k * R - θ / 2)^2)
+    s = is_D3(l) ? tr.D3_depth : 1.0
+    return -s * tr.V0 * (wp * cos(k * R + θ / 2)^2 + wm * cos(k * R - θ / 2)^2)
 end
 
 # cos²-sum = const + ½Re[e^{2ikR}(w₊e^{iθ} + w₋e^{−iθ})]: maximum at 2kR = −arg(...)
@@ -162,6 +170,62 @@ function SrTools.minima(tr::Sr3S1Lattice, l::Symbol, site::Int, t)
     return site * lattice_spacing(tr) + shift
 end
 SrTools.trap_levels(::Sr3S1Lattice) = ALL_LEVELS
+
+"""
+    Sr3S1Scattering(lattice; ΔL = lattice_detuning(lattice.λ), Γ = Γ_3S1) <: AbstractLoss
+
+Photon scattering from the lattice light through ³S₁, ³S₁ adiabatically eliminated:
+a ³P₂ level m at R scatters at γ_m(R) = Γ |V_m(R)| / |Δ_L| (Grimm et al., arXiv:physics/9902072,
+eq. 10, with the total ³S₁ decay rate). Every scattered photon counts as a lost atom. ³D₃ has no
+E1 line to ³S₁ (ΔJ = 2), so it does not scatter. `ΔL` is a free knob at fixed V₀ (more power),
+so only the loss changes. Uses the diagonal V_m; with `Sr3S1Raman` on, the exact scattering
+operator also has small off-diagonal parts, which are left out.
+"""
+struct Sr3S1Scattering{T} <: AbstractLoss
+    lattice::T
+    ΔL::Float64
+    Γ::Float64
+end
+Sr3S1Scattering(lattice; ΔL = lattice_detuning(lattice.λ), Γ = Γ_3S1) =
+    Sr3S1Scattering(lattice, float(ΔL), float(Γ))
+SrTools.loss_rate(s::Sr3S1Scattering, l::Symbol, R, t) =
+    is_D3(l) ? 0.0 : s.Γ * abs(real(potential(s.lattice, l, R, t))) / abs(s.ΔL)
+
+"""
+    Sr3S1Raman(lattice; B = 0.0, levels = ALL_LEVELS) <: AbstractLaser
+
+Off-diagonal part of the ³S₁-eliminated light-shift operator on ³P₂ in the lin-θ-lin lattice:
+with σ± standing waves u±(R) = cos(kR ± θ/2), ³P₂ m ↔ m + 2 through ³S₁ m + 1,
+
+⟨m+2|V̂|m⟩ = −(V₀/w_max) ⟨2 m+2; 1 −1|1 m+1⟩⟨2 m; 1 1|1 m+1⟩ u₊(R) u₋(R).
+
+Its diagonal is `Sr3S1Lattice`'s V_m. In the Zeeman frame of `zeeman_frame` (³P₂ levels at zero
+energy) the coupling rotates as e^{iω_Z t}, ω_Z = 2 g_P μ_B B. Written as a two-photon "laser"
+(lower m, upper m + 2, detuning 0) so every layer handles it; it needs the ³P₂ levels a, b, c.
+"""
+struct Sr3S1Raman{T} <: AbstractLaser
+    lattice::T
+    ωZ::Float64
+    pairs::Vector{Tuple{Symbol,Symbol,Float64}}
+end
+function Sr3S1Raman(lattice; B = 0.0, levels = ALL_LEVELS)
+    wmax = clebsch(2, -2, 1, 1, 1, -1)^2
+    pairs = Tuple{Symbol,Symbol,Float64}[]
+    for m in -2:0
+        lo, up = P2_LABELS[m], P2_LABELS[m + 2]
+        (lo in levels && up in levels) || continue
+        push!(pairs, (lo, up, clebsch(2, m + 2, 1, -1, 1, m + 1) * clebsch(2, m, 1, 1, 1, m + 1) / wmax))
+    end
+    return Sr3S1Raman(lattice, 2g_P2 * μB(B), pairs)
+end
+SrTools.couplings(r::Sr3S1Raman) = r.pairs
+SrTools.detuning(::Sr3S1Raman, t) = 0.0
+SrTools.rabi(r::Sr3S1Raman, t) = -2r.lattice.V0 * cis(r.ωZ * t)          # at u₊u₋ = 1
+function SrTools.rabi(r::Sr3S1Raman, R::Real, t)
+    k, θ = k_lat(r.lattice), θ_of(r.lattice, t)
+    return -2r.lattice.V0 * cos(k * R + θ / 2) * cos(k * R - θ / 2) * cis(r.ωZ * t)
+end
+SrTools.draw!(ax, ::Sr3S1Raman, ctx::SceneContext) = nothing                # part of the lattice
 
 "Harmonic frequency of the stretched-state wells: ω = 2√(V₀ E_r), E_r = k²/2M."
 lattice_ω(V0, λ = 0.708; M = M_Sr) = 2sqrt(V0 * (2π / λ)^2 / (2M))
@@ -175,9 +239,17 @@ laser of polarization q (0 = π, +1 = σ⁺) resonant on |g₁⟩ = ³P₂ m=+2 
 is δ_m = (2 − m) μ_B B / 6, so |g₀⟩ → |e₀⟩ is detuned by (2/3) μ_B B (2π × 4.67 MHz at
 5 G). Both the laser (one excitation, ΔM = q) and the dipole–dipole exchange (ΔM = 0)
 stay time independent in it.
+
+`P2 = true` keeps the ³P₂ Zeeman energies instead (³P₂ m: g_P (m − 2) μ_B B, ³D₃ m:
+g_D (m − 2 − q) μ_B B, same qubit-line detunings): then the lattice Raman coupling
+`Sr3S1Raman` m ↔ m ± 2 is time independent too (use it with `B = 0` there).
 """
-zeeman_frame(B_G; q = 0) = LevelShifts(Dict{Symbol,Any}(l => (g_D3 - g_P2) * (quantum_numbers(l)[2] - 2 - q) * μB(B_G)
-                                                        for l in values(D3_LABELS)))
+zeeman_frame(B_G; q = 0, P2 = false) =
+    P2 ? LevelShifts(Dict{Symbol,Any}(l => (is_D3(l) ? g_D3 * (quantum_numbers(l)[2] - 2 - q) :
+                                                       g_P2 * (quantum_numbers(l)[2] - 2)) * μB(B_G)
+                                      for l in ALL_LEVELS)) :
+         LevelShifts(Dict{Symbol,Any}(l => (g_D3 - g_P2) * (quantum_numbers(l)[2] - 2 - q) * μB(B_G)
+                                      for l in values(D3_LABELS)))
 
 """
     sr_3D3_laser(; Ω, q = 0, k = q == 0 ? 0.0 : 2π/λ_DD, Δ = 0, levels = ALL_LEVELS)
@@ -263,21 +335,36 @@ SrTools.interaction_energy(x::SrMagneticDipole, c::Tuple{Symbol,Symbol}, R1, R2)
     sr88_gate(; kwargs...) -> (protocol, info)
 
 Defaults (all physical):
-- lattice λ = 708 nm (≈ 1 THz red of ³P₂ → ³S₁), a = 354 nm, V₀ = h × 10 MHz
+- lattice λ = 708 nm (2π × 479 GHz red of ³P₂ → ³S₁), a = 354 nm, V₀ = h × 10 MHz
   (≈ 0.5 mK; ω = 2π × 425 kHz, x₀ ≈ 12 nm for the stretched states, so the packets stay
   apart at 50 nm; at h × 1 MHz, x₀ ≈ 21 nm and they overlap, see transport_quantum.jl)
 - closest |g₁⟩₁–|g₀⟩₂ distance `dmin` = 50 nm: θ_max = π(1 − dmin/a)
 - transport: θ(t) ramps up in `Tramp` = 40 µs (sin² profile), holds `Thold` = 1 µs,
   ramps down in 40 µs
-- π-polarized 2.923 µm 2π pulse on |g₁⟩ → |e₁⟩ (`q` = 0; `q` = 1 gives the σ⁺ scheme on
-  |g₁⟩ → |t⟩), sin² envelope of length `τ` = 0.5 µs (peak Ω = 2π × 4 MHz), centred in the hold
-- B = −10 G: 10 G along −z. With B < 0, |e₀⟩ sits (2/3)μ_B|B| below the laser, so the
-  light shift of |g₀⟩ partly cancels the residual blockade phase of |10⟩ (see the md, §4)
+- π-polarized 2.923 µm box pulse (`pulse = :box`): Rabi frequency `Ω0` = 2π × 2 MHz,
+  detuning `Δ` = Ω0/√3, length `τ` = π√3/Ω0, centred in the hold, on both qubit lines.
+  `pulse = :sin2` gives a resonant sin² 2π pulse; `q` = 1 the old σ⁺ scheme on |g₁⟩ → |t⟩.
+- `B` = 0 G (field along z; the two π qubit lines are degenerate only at B = 0)
+- `magnetic = true`: ³P₂–³P₂ magnetic dipole–dipole interaction
+
+Loss and lattice options (§10 of the md; all off by default, so the lossless numbers stand):
+- `ΔL`: lattice detuning from ³S₁ in rad/µs for `Sr3S1Scattering` (`:auto` = from λ,
+  2π × −479 GHz; `nothing` = no scattering). V₀ is kept, so only the loss changes.
+- `decay = true`: ³D₃ decay Γ_D as loss (`LevelDecay`).
+- `D3_depth`: ³D₃ well depth / parent ³P₂ depth (1 = the old assumption). With
+  `compensate_D3 = true` the laser detuning absorbs the resulting line shift (1 − D3_depth)V₀
+  at the well bottom.
+- `raman = true`: `Sr3S1Raman`, the m ↔ m ± 2 lattice coupling (needs levels a, b, c).
+- `two_tone = true`: a second π tone (2/3)μ_B B above the first, so at B ≠ 0 both qubit lines
+  get Δ = Ω/√3 (each tone also drives the other line, δ₀ off resonance). Use a fine time step
+  during the pulse, δt ≪ 1/δ₀ (`info.δ0`).
 """
 function sr88_gate(; V0 = 2π * 10.0, λ = 0.708, dmin = 0.050, Tramp = 40.0, Thold = 1.0,
                    pulse = :box, Ω0 = 2π * 2.0, τ = pulse == :box ? π * sqrt(3) / Ω0 : 0.5,
                    Δ = pulse == :box ? Ω0 / sqrt(3) : 0.0, B = 0.0, q = 0, area = 1.0,
-                   levels = ALL_LEVELS, nsave = 401, npulse = 101, magnetic = true)
+                   levels = ALL_LEVELS, nsave = 401, npulse = 101, magnetic = true,
+                   ΔL = nothing, decay = false, D3_depth = 1.0, compensate_D3 = true, raman = false,
+                   two_tone = false)
     a = λ / 2
     θmax = π * (1 - dmin / a)
     T = 2Tramp + Thold
@@ -286,13 +373,29 @@ function sr88_gate(; V0 = 2π * 10.0, λ = 0.708, dmin = 0.050, Tramp = 40.0, Th
     t0 = Tramp + Thold / 2 - τ / 2
     Ω(t) = !(t0 <= t <= t0 + τ) ? 0.0 :
            pulse == :box ? area * Ω0 : area * (4π / τ) * sin(π * (t - t0) / τ)^2
-    trap = Sr3S1Lattice(; V0, θ, λ, D3_parent = m -> clamp(m - q, -2, 2))
-    ps = AbstractPiece[trap, KineticEnergy(M_Sr), zeeman_frame(B; q), sr_3D3_laser(; Ω, q, Δ, levels),
+    trap = Sr3S1Lattice(; V0, θ, λ, D3_parent = m -> clamp(m - q, -2, 2), D3_depth)
+    Δl = Δ + (compensate_D3 ? (1 - D3_depth) * V0 : 0.0)
+    # with the Raman coupling, keep the ³P₂ Zeeman energies so that every term is static
+    ps = AbstractPiece[trap, KineticEnergy(M_Sr), zeeman_frame(B; q, P2 = raman), sr_3D3_laser(; Ω, q, Δ = Δl, levels),
                        SrDipoleExchange(; levels)]
     magnetic && push!(ps, SrMagneticDipole(; levels))
+    # second π tone, δ₀ = (2/3)μ_B B above the first, so |g₀⟩ → |e₀⟩ sees the same detuning as
+    # |g₁⟩ → |e₁⟩. Both tones drive every line (cross terms included), rotating at δ₀ in this frame.
+    δ0 = (g_D3 - g_P2) * (-4) * μB(B)
+    if two_tone && δ0 != 0
+        L2 = sr_3D3_laser(; Ω, q, Δ = 0.0, levels)               # Δ: the frame term comes from tone 1
+        push!(ps, ManifoldLaser(; Ω, Δ = 0.0, φ = t -> -δ0 * t, k = L2.k, ground = L2.ground,
+                                excited = L2.excited, weights = L2.weights))
+    end
+    ΔL === nothing || push!(ps, Sr3S1Scattering(trap; ΔL = ΔL === :auto ? lattice_detuning(λ) : ΔL))
+    decay && push!(ps, LevelDecay(Dict(l => Γ_D3 for l in levels if is_D3(l))))
+    if raman
+        all(in(levels), (:a, :b, :c)) || @warn "raman = true without ³P₂ levels a, b, c: only couplings inside `levels` are kept"
+        push!(ps, Sr3S1Raman(trap; B = 0.0, levels))           # static in the P2 = true frame
+    end
     tsave = sort(unique(vcat(range(0, T, length = nsave), range(t0, t0 + τ, length = npulse))))
     p = GateProtocol(ps; T, tsave)
-    return p, (; a, θmax, T, t0, τ, Ω, θ, ω = lattice_ω(V0, λ), x0 = sqrt(1 / (2M_Sr * lattice_ω(V0, λ))))
+    return p, (; a, θmax, T, t0, τ, Ω, θ, δ0, ω = lattice_ω(V0, λ), x0 = sqrt(1 / (2M_Sr * lattice_ω(V0, λ))))
 end
 
 "Time step for `:expm`: fine during the pulse, coarse during the transport."

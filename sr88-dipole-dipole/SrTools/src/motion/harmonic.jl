@@ -139,6 +139,18 @@ function represent(layer::_QHLayer, protocol::GateProtocol, int::AbstractInterac
     return H
 end
 
+function represent(layer::_QHLayer, protocol::GateProtocol, loss::AbstractLoss, t)
+    B = hilbert_space(layer, protocol)
+    H = 0 * identityoperator(B)
+    for s in 1:protocol.nsites
+        fr = _frame(layer, protocol, s)
+        for m in levels(layer.internal)
+            H += embed(B, [s, 2 + s], [_proj(layer, m), _fop(fr, x -> -0.5im * loss_rate(loss, m, x, t))])
+        end
+    end
+    return H
+end
+
 function represent(layer::_QHLayer, protocol::GateProtocol, ls::LevelShifts, t)
     B = hilbert_space(layer, protocol)
     H = 0 * identityoperator(B)

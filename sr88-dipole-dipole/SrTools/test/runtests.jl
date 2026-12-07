@@ -260,3 +260,28 @@ end
     @test pops["g1g0"] ≈ 1
     @test haskey(pops, "e0e1") && length(pops) == 16
 end
+
+@testset "loss pieces: −(i/2)γ agrees across layers and with the analytic decay" begin
+    lv = [L0, L1, :e]; M, ω = 1.0, 1.0
+    statics = Dict((s, m) => float(s == 1 ? 0.0 : 10.0) for s in 1:2 for m in lv)
+    trap = HarmonicLatticeTrapLossless(mass = M, ω = ω, centers = statics, levels = lv)
+    γ = 0.3
+    # no laser: |e⟩ is never populated, the qubit levels decay at their own rates
+    p0 = GateProtocol([trap, KineticEnergy(M), LevelDecay(L1 => γ)]; T = 2.0, tsave = [0.0, 2.0])
+    @test has_loss(p0)
+    r0, _ = simulate(Layer(InternalLevels(lv), ClassicalBO()), p0; reltol = 1e-10, abstol = 1e-12)
+    @test abs2(r0.M[1, 1]) ≈ 1 atol = 1e-10                     # |00⟩: no loss
+    @test abs2(r0.M[4, 4]) ≈ exp(-2γ * 2.0) rtol = 1e-8         # |11⟩: both atoms decay
+    @test leakage(r0) ≈ 1 - (1 + 2exp(-γ * 2.0) + exp(-2γ * 2.0)) / 4 rtol = 1e-8
+    # with a laser into a decaying |e⟩: ODE, expm, Fock and grid agree
+    p = GateProtocol([trap, KineticEnergy(M), EntanglingLaserLossless(Ω = 1.0), LevelDecay(:e => γ)];
+                     T = π, tsave = [0.0, π])
+    rc, _ = simulate(Layer(InternalLevels(lv), ClassicalBO()), p; reltol = 1e-10, abstol = 1e-12)
+    rx, _ = simulate(Layer(InternalLevels(lv), ClassicalBO()), p; method = :expm, dt = 1e-3)
+    rh, _ = simulate(Layer(InternalLevels(lv), QuantumHarmonic(8)), p; reltol = 1e-10, abstol = 1e-12)
+    rg, _ = simulate(Layer(InternalLevels(lv), QuantumGrid()), p; dt = 0.005)
+    @test leakage(rc) > 0.05
+    @test rx.M ≈ rc.M atol = 1e-6
+    @test leakage(rh) ≈ leakage(rc) atol = 1e-4
+    @test leakage(rg) ≈ leakage(rc) atol = 1e-4
+end

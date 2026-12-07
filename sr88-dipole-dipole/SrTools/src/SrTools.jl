@@ -26,6 +26,7 @@ include("pieces/laser.jl")
 include("pieces/interaction.jl")
 include("pieces/kinetic.jl")
 include("pieces/level_shifts.jl")
+include("pieces/loss.jl")
 include("pieces/examples/pinned_trap.jl")
 include("pieces/examples/harmonic_lattice_trap.jl")
 include("pieces/examples/entangling_laser.jl")
@@ -49,6 +50,7 @@ export AbstractLaser, rabi, detuning, wavevector, beam_profile, couplings
 export AbstractInteraction, interaction_energy, interacting_levels, interaction_couplings,
        coupling_energy
 export KineticEnergy, LevelShifts, level_shift
+export AbstractLoss, loss_rate, LevelDecay, has_loss
 
 # example pieces (no loss)
 export PinnedTrapLossless, HarmonicLatticeTrapLossless, EntanglingLaserLossless, trap_frequency

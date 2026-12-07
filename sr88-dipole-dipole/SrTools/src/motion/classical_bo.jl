@@ -118,6 +118,14 @@ function represent(layer::_CBOLayer, protocol::GateProtocol, int::AbstractIntera
     return H
 end
 
+"Loss: diagonal, −(i/2)[γ_{m₁}(R₁) + γ_{m₂}(R₂)] on each branch's own path."
+function represent(layer::_CBOLayer, protocol::GateProtocol, loss::AbstractLoss, t)
+    rep = layer.motion
+    d = [-0.5im * sum(loss_rate(loss, m, atom_position(rep, layer, protocol, s, m, t), t)
+                      for (s, m) in enumerate(c)) for c in _configs(layer)]
+    return _diag_op(layer, d)
+end
+
 "Level shifts: diagonal, δ_{m₁}(t) + δ_{m₂}(t)."
 represent(layer::_CBOLayer, protocol::GateProtocol, ls::LevelShifts, t) =
     _diag_op(layer, [level_shift(ls, c[1], t) + level_shift(ls, c[2], t) for c in _configs(layer)])

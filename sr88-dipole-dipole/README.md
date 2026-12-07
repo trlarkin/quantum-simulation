@@ -41,7 +41,7 @@ first (`"e1g0"`, `config_label`).
 | `interface.jl` | `NotImplemented` and the "what is missing" error messages |
 | `internal.jl` | internal models (`QubitOnly`, `InternalLevels`), `config_label` / `config_levels` |
 | `protocol.jl` | `AbstractPiece`, `GateProtocol`, `without` / `only_pieces` to drop or keep pieces |
-| `pieces/trap.jl`, `laser.jl`, `interaction.jl`, `kinetic.jl`, `level_shifts.jl` | the piece interfaces: potentials and minima, couplings Ω(t)/Δ(t)/k, diagonal and exchange interactions, P̂²/2M, single-atom energy shifts |
+| `pieces/trap.jl`, `laser.jl`, `interaction.jl`, `kinetic.jl`, `level_shifts.jl`, `loss.jl` | the piece interfaces: potentials and minima, couplings Ω(t)/Δ(t)/k, diagonal and exchange interactions, P̂²/2M, single-atom energy shifts, loss rates −(i/2)γ_m(R) (`AbstractLoss`, `LevelDecay`) |
 | `pieces/examples/*.jl` | three lossless example pieces (pinned trap, harmonic lattice trap, entangling laser) |
 | `motion/motion.jl` | the `MotionalRep` interface (observers: positions, densities, populations) |
 | `motion/classical_bo.jl` | `ClassicalBO`: classical positions, Born–Oppenheimer branches |
@@ -71,6 +71,7 @@ companion `draw_gate` / `animate_gate` (Bloch spheres, level diagrams, gate phas
 | `transport_quantum.jl` | one-atom quantum check of the lattice transport (adiabaticity, packets at the hold) | ≈ 3 min |
 | `run_quantum.jl` | the whole gate with `QuantumGrid` next to classical positions, figures and a 30 fps animation (states saved as ComplexF32; ≈ 9 GB RAM) | ≈ 25 min |
 | `run_gate_views.jl` | companion views (Bloch spheres, level diagrams, phases) for both layers; `QUANTUM=false` skips the slow one | ≈ 30 min |
+| `run_losses.jl` | §10: ³S₁ scattering vs lattice detuning, ³D₃ decay, ³D₃ well depth, lattice Raman coupling vs B (one/two tones), `img/losses.png`; `PART=grid D3_DEPTH=…` for one quantum-motion run | ≈ 20 min (+ ≈ 20 min per grid run) |
 | `check_quantum_convergence.jl` | `QuantumGrid` convergence in dt, grid spacing and rmin, R-resolved blockade | ≈ 20 min |
 | `level_diagrams.py` | manim level diagrams (single atom with CG-labelled π arrows, the |10⟩ blockade, all inputs) | seconds |
 | `img/` | every figure and animation the md uses | |

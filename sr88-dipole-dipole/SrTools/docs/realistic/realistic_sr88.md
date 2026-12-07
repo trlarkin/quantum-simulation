@@ -33,6 +33,10 @@ That is a CZ: φ_c = π.
 - **With quantum motion (`QuantumGrid`, 4 levels) F = 0.950** (the σ⁺ scheme gave 0.896).
   The stronger coupling keeps the whole position spread of the close pair (σ_R ≈ 16 nm)
   blockaded; |10⟩ keeps 93 % in the motional ground state (§8).
+- **Losses and the lattice Raman coupling (§10)** are not in the numbers above. ³S₁ scattering
+  costs 0.24 per gate at 708 nm (10⁻³ needs |Δ_L| ≳ 2π × 100 THz at the same V₀), ³D₃ decay
+  0.08 at Ω = 2π × 2 MHz, and the m ↔ m ± 2 Raman coupling of the lattice ruins the gate at B = 0
+  (F = 0.22); at B = 20 G with a two-tone pulse it costs ≈ 0.05.
 - Electromagnetic formulas are in Gaussian units (4πε₀ = 1).
 
 ## 1. Units and constants
@@ -558,7 +562,154 @@ gp = gate_phases(traj, reference_trajectory(layer, p; kw...))   # or pass the re
 animate_gate(traj, gp, "gate_view.mp4"; energy_scale = 1/2π, energy_unit = "MHz")
 ```
 
-## 10. Reproduce
+## 10. Losses, ³D₃ wells and lattice Raman coupling
+
+The model so far is lossless and treats the lattice as diagonal in m. This section adds
+three things, each a switch on `sr88_gate`, and [`run_losses.jl`](run_losses.jl) sweeps them
+(classical positions; the |10⟩ quantum-motion check is at the end). ³S₁ is never an explicit
+level: at a lattice detuning Δ_L ≫ Γ, V₀ it is adiabatically eliminated, which gives both an
+effective Hamiltonian (the light shifts, including the Raman terms below) and a loss rate.
+
+**³S₁ scattering (`ΔL`).** A ³P₂ level m with light shift V_m(R) scatters lattice photons at
+
+Γ_sc,m(R) = Γ₃S₁ |V_m(R)| / Δ_L,  Γ₃S₁ = 1/τ₃S₁ = 1/(14.1 ns) = 2π × 11.3 MHz
+
+(two-level form of Grimm et al. eq. 10 with the total ³S₁ decay rate; calculated τ from Porsev et al.,
+arXiv:0807.1381, measurements 10.9 to 15.0 ns). Every scattered photon is counted as a lost
+atom (conservative: Rayleigh scattering back to the same m also costs coherence because the two
+qubit states sit in different lattices). It enters Ĥ as −(i/2)Γ_sc,m(R̂) per atom (`Sr3S1Scattering`,
+an `AbstractLoss` piece), so the loss follows each atom through its own well; this equals a
+Lindblad model with jumps to an uncounted state. ³D₃ has no E1 line to ³S₁ (ΔJ = 2), so it does
+not scatter this light. V₀ is held at 2π × 10 MHz while Δ_L changes, so the trap and the gate
+are unchanged and only the loss scales as 1/Δ_L (more lattice power). The 708 nm default is
+Δ_L = 2π × 479 GHz from 707.2 nm.
+
+**³D₃ decay (`decay = true`).** Every ³D₃ level gets −(i/2)Γ_D (`LevelDecay`, Γ_D = 2π × 57 kHz).
+A decay returns the atom to ³P₂, but it is an error for the gate either way, so it is counted as
+loss. This replaces the after-the-fact estimate Γ∫n_e dt of §4.
+
+**³D₃ wells (`D3_depth`).** The ³D₃ light shift at 708 nm comes from lines this model does not
+have, so its depth is a ratio to the parent ³P₂ level: V_e = D3_depth · V_parent. 1 is the old
+assumption (³D₃ rides in the parent's well), 0 is untrapped. When it is not 1 the qubit line
+shifts by (1 − D3_depth) V₀ at the well bottom (2π × 10 MHz at depth 0, ≫ Ω), so the laser
+detuning is corrected by that amount (`compensate_D3 = true`, what one would do in the lab),
+and what is left is the position dependence of the shift and, with quantum motion, the change of
+well during the pulse.
+
+**Lattice Raman coupling (`raman = true`).** With σ⁺ and σ⁻ standing waves u±(R) = cos(kR ± θ/2)
+both present, the eliminated ³S₁ gives a 5 × 5 light-shift operator on ³P₂, not just the diagonal
+V_m:
+
+⟨m′|V̂|m⟩ = −(V₀/w_max) Σ_{m_S} A*_{m_S m′} A_{m_S m},  A_{m_S m} = Σ_q ⟨2 m; 1 q|1 m_S⟩ u_q(R).
+
+Its diagonal is the old V_m. The off-diagonal part couples m ↔ m + 2 through ³S₁ m + 1, for
+example |g₀⟩ = m −2 ↔ |b⟩ = m 0, with
+
+⟨m+2|V̂|m⟩ = −(V₀/w_max) ⟨2 m+2; 1 −1|1 m+1⟩⟨2 m; 1 1|1 m+1⟩ u₊u₋
+
+(`Sr3S1Raman`, needs the ³P₂ levels a, b, c, so these runs use all 12 levels). For alkali
+spin-dependent lattices this tensor term vanishes because the light is detuned far beyond the
+fine structure; here the lattice sits near a single J = 2 → J = 1 line, so it is of order V₀. A
+field B along z splits m from m + 2 by 2 g_P μ_B B (2π × 4.2 MHz/G), which detunes the Raman
+coupling (in the Zeeman frame it rotates as e^{2i g_P μ_B B t}). But at B ≠ 0 the two π qubit
+lines are no longer degenerate: |g₀⟩ → |e₀⟩ is detuned by (2/3) μ_B B (2π × 0.93 MHz/G) from
+|g₁⟩ → |e₁⟩, which breaks the symmetric box pulse. The B sweep below shows both errors.
+
+### Results
+
+![losses](img/losses.png)
+
+**³S₁ scattering.** The loss is Ω-independent and follows 2Γ₃S₁V₀T/|Δ_L| (both atoms sit at
+their well bottoms for the whole T = 81 µs): **0.24 per gate at 708 nm**, 10⁻³ at
+|Δ_L| ≈ 2π × 115 THz (≈ 200 nm from 707 nm, where the lattice needs ≈ 240× the power for the same
+V₀, and where other lines start to matter). Classical, 4 levels, everything else lossless:
+
+| Δ_L/2π | F (Ω₀ = 2π × 2 MHz) | loss + leakage | F (Ω₀ = 2π × 4 MHz) | loss + leakage |
+|---|---|---|---|---|
+| ∞ (no scattering) | 0.98399 | 3.32e-03 | 0.96920 | 7.80e-03 |
+| −0.479 THz (708 nm) | 0.77442 | 2.16e-01 | 0.76264 | 2.19e-01 |
+| −1 THz | 0.87734 | 1.11e-01 | 0.86408 | 1.15e-01 |
+| −3 THz | 0.94707 | 4.07e-02 | 0.93281 | 4.51e-02 |
+| −10 THz | 0.97276 | 1.47e-02 | 0.95813 | 1.91e-02 |
+| −30 THz | 0.98023 | 7.12e-03 | 0.96550 | 1.16e-02 |
+| −100 THz | 0.98286 | 4.46e-03 | 0.96808 | 8.94e-03 |
+| −300 THz | 0.98361 | 3.70e-03 | 0.96883 | 8.18e-03 |
+| −1000 THz | 0.98387 | 3.43e-03 | 0.96909 | 7.91e-03 |
+
+**³D₃ decay.** Γ_D = 2π × 57 kHz is not small against 1/τ: each free atom spends about a quarter of the
+pulse in ³D₃ (time-averaged). The loss scales as τ ∝ 1/Ω, so a faster pulse helps until the blockade (J ≈ 2π × 23 MHz)
+stops being ≫ Ω:
+
+| Ω₀/2π | τ (µs) | F lossless | F with ³D₃ decay | decay loss |
+|---|---|---|---|---|
+| 1 MHz | 0.866 | 0.98678 | 0.83331 | 1.54e-01 |
+| 2 MHz | 0.433 | 0.98399 | 0.90265 | 8.20e-02 |
+| 4 MHz | 0.217 | 0.96920 | 0.92740 | 4.28e-02 |
+| 8 MHz | 0.108 | 0.92230 | 0.90130 | 2.23e-02 |
+
+**³D₃ wells.** With classical positions the depth only shifts the line, and the compensated
+laser removes that exactly (F = 0.98399 for D3_depth = 0, 0.5, 1, 1.5). Without the compensation,
+depth 0 gives F = 0.81150 (the line is 2π × 10 MHz off). With quantum motion (`QuantumGrid`,
+4 levels, compensated) the packet feels a different well while it is in ³D₃:
+
+| D3_depth | F | φ_c | leakage | |M_kk|² for 00, 01, 10, 11 |
+|---|---|---|---|---|
+| 1 (old assumption) | 0.95022 | 3.9580 | 1.73e-02 | 0.9997, 0.9999, 0.9314, 0.9997 |
+| 0.5 | 0.92906 | 4.0591 | 3.08e-02 | 0.9794, 0.9795, 0.9385, 0.9794 |
+| 0 (untrapped) | 0.88471 | 4.1475 | 6.92e-02 | 0.9266, 0.9274, 0.9427, 0.9266 |
+
+The free atoms are hit: during 0.43 µs in a flat (or shallower) potential the ³D₃ part of the
+packet is no longer in the ground state of its well when it comes back, about 7 % per free pair
+at depth 0. The blockaded |10⟩ barely changes, since it stays in ³P₂. A ³D₃ polarizability close
+to ³P₂'s at the lattice wavelength (or a shorter pulse) is needed.
+
+**Lattice Raman coupling and finite B.** 12 levels, classical, lossless. "two tones" adds a second
+π tone δ₀ = (2/3)μ_B B above the first, so both qubit lines get Δ = Ω/√3:
+
+| B (G) | δ₀/2π (MHz) | one tone | one tone + Raman | two tones | two tones + Raman |
+|---|---|---|---|---|---|
+| 0 | 0.00 | 0.98492 | **0.22225** | 0.98492 | 0.22225 |
+| 1 | 0.93 | 0.85889 | 0.42081 | 0.26935 | 0.24832 |
+| 2 | 1.87 | 0.75722 | 0.35896 | 0.35754 | 0.06868 |
+| 5 | 4.67 | 0.58912 | 0.56146 | 0.84671 | 0.49936 |
+| 10 | 9.33 | 0.70902 | 0.59283 | 0.92515 | 0.75540 |
+| 20 | 18.66 | 0.74939 | 0.68924 | **0.95606** | **0.91016** |
+| 50 | 46.65 | 0.69773 | 0.66484 | 0.91081 | 0.88892 |
+
+- At B = 0 the Raman coupling destroys the gate (F = 0.22). It is ≈ 0.41 V₀ u₊u₋ for g₀ ↔ b, of
+  order 2π × 4 MHz, against a g₀–b light-shift difference of only ≈ 2π × 7–8 MHz, so the qubit
+  states are strongly mixed with b during the transport and the pulse.
+- The Zeeman splitting 2g_Pμ_B B = 2π × 4.2 MHz/G suppresses it, but a field also splits the two
+  qubit lines by δ₀ = 2π × 0.93 MHz/G. With one tone that breaks the symmetric pulse (F ≈ 0.6–0.75
+  for B ≥ 2 G). With two tones each line is driven correctly once δ₀ ≫ Ω (at 1–2 G the tones
+  overlap and it is worse).
+- The best point here is **B ≈ 20 G with two tones: F = 0.956 without and 0.910 with Raman**.
+  The Raman term still costs ≈ 0.05 there, more than its static admixture
+  (Ω_R/2g_Pμ_B B)² ≈ 0.2 % per atom suggests; I have not yet separated where the rest goes
+  (candidates: b → u driven by the pulse, and phases accumulated over the 81 µs). And δ₀ also
+  detunes |e₁g₀⟩ from |g₁e₀⟩, which weakens the exchange blockade (δ₀ = 2π × 19 MHz vs
+  J = 2π × 23 MHz at 20 G), so larger B is worse again.
+
+**Everything on** (12 levels, classical, Raman, two tones, ³D₃ decay, ³S₁ scattering):
+
+| B (G) | Δ_L/2π | F | φ_c | loss + leakage |
+|---|---|---|---|---|
+| 10 | −0.479 THz | 0.55031 | 4.1569 | 4.19e-01 |
+| 10 | −100 THz | 0.69652 | 4.1557 | 2.65e-01 |
+| 20 | −0.479 THz | 0.65781 | 4.0400 | 3.14e-01 |
+| 20 | −100 THz | 0.83443 | 4.0399 | 1.30e-01 |
+| 50 | −0.479 THz | 0.63768 | 4.2668 | 3.20e-01 |
+| 50 | −100 THz | 0.80930 | 4.2668 | 1.37e-01 |
+
+So the error budget at the defaults is, roughly: ³S₁ scattering 0.24 at 708 nm (10⁻³ needs
+|Δ_L| ≳ 2π × 100 THz), ³D₃ decay 0.08 at Ω = 2π × 2 MHz, the lattice Raman coupling 0.78 at
+B = 0 or ≈ 0.05 at 20 G with two tones, and the ³D₃ well 0.07 if ³D₃ is untrapped. The Raman term
+is the one that changes the design: the lin-θ-lin lattice near a single J = 2 → 1 line is not spin
+dependent in the |m⟩ basis on its own; it needs a bias field of order 20 G and a two-tone pulse,
+or a lattice geometry that cancels the tensor part.
+
+
+## 11. Reproduce
 
 From `SrTools/`, in an environment with SrTools, QuantumOptics and CairoMakie (see the
 README one level up):
@@ -569,6 +720,7 @@ julia --project=<env> docs/realistic/transport_quantum.jl          # ≈ 2 min
 julia --project=<env> docs/realistic/run_quantum.jl                # ≈ 25 min, ≈ 9 GB RAM (two-atom quantum gate, 460 frames)
 julia --project=<env> docs/realistic/run_gate_views.jl             # ≈ 30 min (companion views, both layers)
 julia --project=<env> docs/realistic/check_quantum_convergence.jl  # ≈ 20 min
+julia --project=<env> docs/realistic/run_losses.jl                 # losses, ³D₃ wells, Raman (§10)
 cd docs/realistic && manim -qh -s level_diagrams.py SingleAtomPi   # also PairBlockade, AllInputs
 ```
 

@@ -100,10 +100,10 @@ end
 
 # ---- local (grid-point) pieces of Ĥ ----
 
-"Diagonal energies D[m, x] of one atom: traps + level shifts, at time t."
+"Diagonal energies D[m, x] of one atom: traps + level shifts − (i/2) loss rates, at time t."
 function _diag_energies(layer, protocol, s, t)
     g, lv = _grid(layer, protocol, s), levels(layer.internal)
-    D = zeros(length(lv), g.N)
+    D = zeros(has_loss(protocol) ? ComplexF64 : Float64, length(lv), g.N)
     for p in pieces(protocol)
         if p isa AbstractTrap
             for (i, m) in enumerate(lv), (j, x) in enumerate(g.xs)
@@ -112,6 +112,10 @@ function _diag_energies(layer, protocol, s, t)
         elseif p isa LevelShifts
             for (i, m) in enumerate(lv)
                 D[i, :] .+= level_shift(p, m, t)
+            end
+        elseif p isa AbstractLoss
+            for (i, m) in enumerate(lv), (j, x) in enumerate(g.xs)
+                D[i, j] -= 0.5im * loss_rate(p, m, x, t)
             end
         end
     end
@@ -165,7 +169,7 @@ end
 
 function _check_pieces(protocol)
     for p in pieces(protocol)
-        p isa Union{AbstractTrap, AbstractLaser, AbstractInteraction, KineticEnergy, LevelShifts} ||
+        p isa Union{AbstractTrap, AbstractLaser, AbstractInteraction, KineticEnergy, LevelShifts, AbstractLoss} ||
             notimplemented(:QuantumGrid_piece, p)
     end
 end

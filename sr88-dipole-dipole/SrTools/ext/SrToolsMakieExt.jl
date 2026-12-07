@@ -27,6 +27,7 @@ end
 
 SrTools.draw!(ax, ::KineticEnergy, ctx::SceneContext) = nothing
 SrTools.draw!(ax, ::LevelShifts, ctx::SceneContext) = nothing
+SrTools.draw!(ax, ::AbstractLoss, ctx::SceneContext) = nothing   # losses are not drawn
 
 "Trap: potential V_m(x, t) for each level as a curve (sinusoidal for lin-θ-lin), minima marked."
 function SrTools.draw!(ax, trap::AbstractTrap, ctx::SceneContext)
