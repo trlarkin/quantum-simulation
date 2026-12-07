@@ -69,7 +69,7 @@ companion `draw_gate` / `animate_gate` (Bloch spheres, level diagrams, gate phas
 | `sr88_physics.jl` | all Sr physics: constants, Clebsch–Gordan, dipole matrices, `Sr3S1Lattice`, `zeeman_frame`, `sr_3D3_laser` (π or σ⁺), `SrDipoleExchange`, `SrMagneticDipole`, `sr88_gate` (all defaults) | included by the scripts |
 | `run_realistic.jl` | classical gate (4 and 12 levels), exchange manifolds, d_min × Ω sweep, figures and the scene animation | ≈ 5 min |
 | `transport_quantum.jl` | one-atom quantum check of the lattice transport (adiabaticity, packets at the hold) | ≈ 3 min |
-| `run_quantum.jl` | the whole gate with `QuantumGrid` next to classical positions, figures and animation | ≈ 15 min |
+| `run_quantum.jl` | the whole gate with `QuantumGrid` next to classical positions, figures and a 30 fps animation (states saved as ComplexF32; ≈ 9 GB RAM) | ≈ 25 min |
 | `run_gate_views.jl` | companion views (Bloch spheres, level diagrams, phases) for both layers; `QUANTUM=false` skips the slow one | ≈ 30 min |
 | `check_quantum_convergence.jl` | `QuantumGrid` convergence in dt, grid spacing and rmin, R-resolved blockade | ≈ 20 min |
 | `level_diagrams.py` | manim level diagrams (single atom with CG-labelled π arrows, the |10⟩ blockade, all inputs) | seconds |
