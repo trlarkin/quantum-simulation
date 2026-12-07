@@ -482,7 +482,7 @@ The whole gate with quantum motion (4 levels):
 
 ![realistic gate, quantum](img/gate_realistic_quantum.gif)
 
-Full frame rate: [gate_realistic_quantum.mp4](img/gate_realistic_quantum.mp4).
+Full frame rate (22 s, all 221 frames at 10 fps; the GIF plays every 4th frame at 3 fps, 18 s): [gate_realistic_quantum.mp4](img/gate_realistic_quantum.mp4).
 
 ## 9. Companion view: Bloch spheres, level diagrams and gate phases
 
