@@ -172,8 +172,10 @@ end
 
 # ---- split-operator propagation ----
 
+# `store`: element type of the saved intermediate states (the last one is always ComplexF64).
+# ComplexF32 halves the memory of a long trajectory, e.g. many frames for an animation.
 function propagate(layer::Layer{<:InternalModel, QuantumGrid, Closed}, protocol::GateProtocol;
-                   dt = nothing, method = :split, kwargs...)
+                   dt = nothing, method = :split, store::Type{<:Complex} = ComplexF64, kwargs...)
     dt === nothing && throw(ArgumentError("QuantumGrid propagation needs a time step, e.g. dt = 0.01"))
     _check_pieces(protocol)
     n, _, N1, N2 = _qg_shape(layer, protocol)
@@ -184,7 +186,7 @@ function propagate(layer::Layer{<:InternalModel, QuantumGrid, Closed}, protocol:
     ψ0 = [computational_embedding(layer, protocol, k) for k in 1:4]
     Ψ = Array{ComplexF64}(undef, n, n, N1, N2, 4)
     for k in 1:4; Ψ[:, :, :, :, k] .= reshape(ψ0[k].data, n, n, N1, N2); end
-    states = ntuple(k -> [ψ0[k]], 4)
+    states = ntuple(k -> Ket[ψ0[k]], 4)
     Hint = [_int_local(layer, protocol, x1, x2, rmin) for x1 in g1.xs, x2 in g2.xs]
     int_trivial = all(iszero, Hint)
     cache = Dict{Float64, Any}()
@@ -212,8 +214,9 @@ function propagate(layer::Layer{<:InternalModel, QuantumGrid, Closed}, protocol:
             _diag!(Ψ, P1, P2)
             _kinetic!(Ψ, ops.K1, ops.K2)
         end
+        T = i == length(ts) ? ComplexF64 : store
         for k in 1:4
-            push!(states[k], Ket(B, vec(copy(Ψ[:, :, :, :, k]))))
+            push!(states[k], Ket(B, Vector{T}(vec(Ψ[:, :, :, :, k]))))
         end
     end
     return Trajectory(layer, protocol, copy(ts), states)

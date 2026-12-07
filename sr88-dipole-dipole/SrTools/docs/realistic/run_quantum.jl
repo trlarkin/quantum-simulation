@@ -8,7 +8,9 @@ include(joinpath(@__DIR__, "sr88_physics.jl"))
 img(name) = joinpath(@__DIR__, "img", name)
 
 const RED = [:g0, :g1, :e0, :e1]
-p, info = sr88_gate(; levels = RED, nsave = 121)
+# nsave/npulse set the animation frames: 361 + 101 saved times ≈ 460 frames (≈ 15 s at 30 fps).
+# Each saved state is 127² grid points × 16 pair levels; saved as ComplexF32 (2 MB, `store`) to fit in 16 GB.
+p, info = sr88_gate(; levels = RED, nsave = 361, npulse = 101)
 classical = Layer(InternalLevels(RED), ClassicalBO(); name = :classical)
 # rmin = 10 nm: the 1/R³ exchange is capped where the two packets touch (contact region,
 # not modelled); the probability there is ≈ 10⁻³ at the default depth.
@@ -17,7 +19,7 @@ quantum = Layer(InternalLevels(RED), QuantumGrid(; rmin = 0.010); name = :quantu
 dtc = parse(Float64, get(ENV, "DT_COARSE", "0.025"))
 dt = gate_dt(info; fine = 0.002, coarse = dtc)
 rc, tc = simulate(classical, p; method = :expm, dt)
-tq = @elapsed (global rq, trq; (rq, trq) = simulate(quantum, p; dt))
+tq = @elapsed (global rq, trq; (rq, trq) = simulate(quantum, p; dt, store = ComplexF32))
 g1 = SrTools._grid(quantum, p, 1)
 @printf("grid: %d × %d points, dx = %.2f nm, x₀ = %.1f nm; quantum run %.0f s (coarse dt = %.3f µs)\n",
         g1.N, SrTools._grid(quantum, p, 2).N, 1e3g1.dx, 1e3g1.x0, tq, dtc)
@@ -52,7 +54,8 @@ tmid = info.t0 + info.τ / 2
 xs = range(0.10, 0.98, length = 700)
 save(img("scene_hold_quantum.png"), draw_scene(trq, tmid; xs))
 save(img("motion_10_quantum.png"), plot_motion(trq; input = 3, xs = range(0.10, 0.70, length = 400)))
-# slowed 3× on request (was fps 30 / gif fps 10)
-animate_scene(trq, img("gate_realistic_quantum.mp4"); fps = 10, xs = range(-0.05, 1.10, length = 600))
-animate_scene(trq, img("gate_realistic_quantum.gif"); fps = 3, every = 4, xs = range(-0.05, 1.10, length = 600))
+# 3× the transport frames of the first version (nsave 121 → 361) at the same frame rate: transport plays 3× slower
+animate_scene(trq, img("gate_realistic_quantum.mp4"); fps = 30, xs = range(-0.05, 1.10, length = 600))
+# GIF for the md: every 3rd frame at 10 fps, 900 px wide (a Makie GIF of all frames is > 20 MB)
+run(`ffmpeg -y -v error -i $(img("gate_realistic_quantum.mp4")) -vf "select='not(mod(n\,3))',setpts=N/10/TB,scale=900:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=none" -r 10 $(img("gate_realistic_quantum.gif"))`)
 println("figures written")

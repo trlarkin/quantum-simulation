@@ -277,7 +277,7 @@ Defaults (all physical):
 function sr88_gate(; V0 = 2π * 10.0, λ = 0.708, dmin = 0.050, Tramp = 40.0, Thold = 1.0,
                    pulse = :box, Ω0 = 2π * 2.0, τ = pulse == :box ? π * sqrt(3) / Ω0 : 0.5,
                    Δ = pulse == :box ? Ω0 / sqrt(3) : 0.0, B = 0.0, q = 0, area = 1.0,
-                   levels = ALL_LEVELS, nsave = 401, magnetic = true)
+                   levels = ALL_LEVELS, nsave = 401, npulse = 101, magnetic = true)
     a = λ / 2
     θmax = π * (1 - dmin / a)
     T = 2Tramp + Thold
@@ -290,7 +290,7 @@ function sr88_gate(; V0 = 2π * 10.0, λ = 0.708, dmin = 0.050, Tramp = 40.0, Th
     ps = AbstractPiece[trap, KineticEnergy(M_Sr), zeeman_frame(B; q), sr_3D3_laser(; Ω, q, Δ, levels),
                        SrDipoleExchange(; levels)]
     magnetic && push!(ps, SrMagneticDipole(; levels))
-    tsave = sort(unique(vcat(range(0, T, length = nsave), range(t0, t0 + τ, length = 101))))
+    tsave = sort(unique(vcat(range(0, T, length = nsave), range(t0, t0 + τ, length = npulse))))
     p = GateProtocol(ps; T, tsave)
     return p, (; a, θmax, T, t0, τ, Ω, θ, ω = lattice_ω(V0, λ), x0 = sqrt(1 / (2M_Sr * lattice_ω(V0, λ))))
 end

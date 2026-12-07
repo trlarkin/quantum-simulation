@@ -75,7 +75,12 @@ function SrTools.draw!(ax, laser::AbstractLaser, ctx::SceneContext)
           fontsize = 10, color = :purple)
 end
 
-"Interaction: arrows on each atom, apart for repulsion (V > 0), together for attraction."
+"""
+Interaction: a force arrow on each atom, length ∝ |V| (so ∝ 1/R³ for a dipole), full length
+`ARROW_LMAX` at |V| = `ctx.vref` (the largest |V| of the trajectory). Attraction: the arrows
+point at each other and end on the atoms; repulsion: they start on the atoms and point apart.
+"""
+const ARROW_LMAX = 0.2
 function SrTools.draw!(ax, int::AbstractInteraction, ctx::SceneContext)
     for (a, b) in interacting_levels(int)
         p = get(ctx.populations, config_label(a, b), 0.0)
@@ -83,10 +88,15 @@ function SrTools.draw!(ax, int::AbstractInteraction, ctx::SceneContext)
         haskey(ctx.positions, (1, a)) && haskey(ctx.positions, (2, b)) || continue
         R1 = ctx.positions[(1, a)]; R2 = ctx.positions[(2, b)]
         V = real(interaction_energy(int, (a, b), R1, R2))
-        d = sign(R2 - R1) * 0.15 * abs(R2 - R1 + eps())
-        outward = V > 0
-        u1 = outward ? -d : d
-        arrows!(ax, [R1, R2], [Y_ARROW, Y_ARROW], [u1, -u1], [0.0, 0.0];
+        dir = sign(R2 - R1 + eps())                # unit vector from atom 1 to atom 2
+        ℓ = isnan(ctx.vref) ? 0.15 * abs(R2 - R1) : ARROW_LMAX * min(abs(V) / ctx.vref, 1.5)
+        ℓ > 1e-4 || continue
+        if V > 0   # repulsive: start on the atoms, point apart
+            xs, us = [R1, R2], [-dir * ℓ, dir * ℓ]
+        else       # attractive: point at each other, tips on the atoms
+            xs, us = [R1 - dir * ℓ, R2 + dir * ℓ], [dir * ℓ, -dir * ℓ]
+        end
+        arrows!(ax, xs, [Y_ARROW, Y_ARROW], us, [0.0, 0.0];
                 color = (:red, p), linewidth = 1 + 3p)
         text!(ax, (R1 + R2) / 2, Y_ARROW + 0.08; text = "V_dd = $(round(V, sigdigits = 3))",
               align = (:center, :bottom), fontsize = 10, color = (:red, max(p, 0.3)))
@@ -124,8 +134,8 @@ function _draw_atoms!(ax, ctx::SceneContext, lv)
     end
 end
 
-function _draw_scene!(ax, traj::Trajectory, t, input; xs = nothing)
-    ctx = scene_context(traj, t; input, xs)
+function _draw_scene!(ax, traj::Trajectory, t, input; xs = nothing, vref = interaction_vref(traj))
+    ctx = scene_context(traj, t; input, xs, vref)
     lv = _scene_levels(traj.protocol, traj.layer)
     for pc in sort(pieces(traj.protocol); by = zorder)
         SrTools.draw!(ax, pc, ctx)
@@ -166,7 +176,8 @@ picture does not jump between frames.
 function SrTools.animate_scene(traj::Trajectory, filename::AbstractString; input = :all, fps = 30,
                                every::Int = 1, xs = nothing)
     ins = _inputs(input)
-    xs === nothing && (xs = scene_context(traj, traj.t[1]; input = first(ins)).xs)
+    vref = interaction_vref(traj)       # one arrow scale for the whole movie
+    xs === nothing && (xs = scene_context(traj, traj.t[1]; input = first(ins), vref).xs)
     fig = Figure(size = length(ins) == 4 ? (1000, 720) : (600, 400))
     Label(fig[0, 1:min(2, length(ins))], "layer: $(traj.layer.name)"; fontsize = 16, font = :bold)
     axs = [Axis(fig[fldmod1(j, 2)...]; xlabel = "x", yticksvisible = false,
@@ -174,7 +185,7 @@ function SrTools.animate_scene(traj::Trajectory, filename::AbstractString; input
     record(fig, filename, traj.t[1:every:end]; framerate = fps) do t
         for (j, (ax, k)) in enumerate(zip(axs, ins))
             empty!(ax)
-            _draw_scene!(ax, traj, t, k; xs)
+            _draw_scene!(ax, traj, t, k; xs, vref)
             if j == 1
                 try
                     axislegend(ax; position = :rt, labelsize = 9, framevisible = false)

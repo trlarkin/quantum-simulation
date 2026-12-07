@@ -478,11 +478,11 @@ packets are 150 nm away at the hold. It returns to near 0 at the end.
 
 ![phases, classical vs quantum](img/phases_cq.png)
 
-The whole gate with quantum motion (4 levels):
+The whole gate with quantum motion (4 levels). The transport is saved 3× more finely than in the first version (361 saved times over the gate, plus 101 in the pulse), so it plays 3× slower at the full frame rate and you can see the wave packets wiggle after they are brought together. The red arrows are the force from the diagonal dipole–dipole energy V_dd: length ∝ |V_dd| (∝ 1/R³), on one fixed scale for the whole movie (full length at the largest |V_dd| reached, the |10⟩ pair at d_min). Arrows pointing apart mean V_dd > 0 (repulsive), pointing together mean V_dd < 0 (attractive). The pairs that stay at R = a get arrows (50/354)³ ≈ 0.3 % as long. The purple dashed link is the exchange J.
 
 ![realistic gate, quantum](img/gate_realistic_quantum.gif)
 
-Full frame rate (22 s, all 221 frames at 10 fps; the GIF plays every 4th frame at 3 fps, 18 s): [gate_realistic_quantum.mp4](img/gate_realistic_quantum.mp4).
+Full frame rate (30 fps, ≈ 15 s): [gate_realistic_quantum.mp4](img/gate_realistic_quantum.mp4). The GIF above shows every 3rd frame at 10 fps to keep the file small, so watch the MP4 for the wiggles.
 
 ## 9. Companion view: Bloch spheres, level diagrams and gate phases
 
