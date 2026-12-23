@@ -62,7 +62,7 @@ function error_figure()
     fig = Figure(size=(1000, 480)); xs = -0.05:0.0025:0.05
     axs = [Axis(fig[1, 1], yscale=log10, xlabel="Amplitude error  δΩ/Ω (%)", ylabel="Infidelity from the error"),
            Axis(fig[1, 2], yscale=log10, xlabel="Detuning error  δ/Ω (%)")]
-    for (k, c, ls) in ((1, ORANGE, :solid), (4, INK2, :dash), (2, BLUE, :solid), (3, AQUA, :solid))
+    for (k, c, ls) in ((1, ORANGE, :solid), (4, INK2, :dash), (5, VIOLET, :dash), (2, BLUE, :solid), (3, AQUA, :solid))
         name, U = GATES[k]; U0 = U(0.0, 0.0)
         for (ax, f) in zip(axs, (x -> U(x, 0.0), x -> U(0.0, x)))
             lines!(ax, 100xs, [abs(x) < 1e-9 ? NaN : max(error_budget(U0, f(x)).total, 1e-9) for x in xs], color=c, linestyle=ls, label=name, linewidth=2.5)
