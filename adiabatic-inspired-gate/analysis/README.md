@@ -9,3 +9,5 @@ Python scripts (numpy, scipy, manim) for the perfect-blockade two-level model.
 - `check_envelope.py`: leakage envelope with a detuning dip, and the effect of cutting the tails
 - `check_ramp_edge.py`: leakage of the repository pulse against pulse length
 - `figures.py`: manim scenes `Envelope`, `Length`, `Midpoint`
+- `natural.py`: the same gate written in its natural clock, for any Rabi envelope and a detuning cap
+- `figures_natural.py`: manim scenes `Collapse`, `Natural`
